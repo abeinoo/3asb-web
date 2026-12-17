@@ -11,8 +11,8 @@ for (const locale of LOCALES) {
     test.beforeEach(async ({ page }) => useLocale(page, locale));
 
     test("an unauthenticated visit lands on an accessible sign-in page", async ({ page }) => {
-      await page.goto("/app/");
-      await expect(page).toHaveURL(/\/app\/sign-in$/);
+      await page.goto("/");
+      await expect(page).toHaveURL(/\/sign-in$/);
       await expect(page.getByRole("heading", { level: 1, name: copy.signIn })).toBeVisible();
       await expect(page.locator("html")).toHaveAttribute("dir", dir);
       await expect(page.locator("html")).toHaveAttribute("lang", locale);
@@ -20,7 +20,7 @@ for (const locale of LOCALES) {
     });
 
     test("wrong credentials get one generic message", async ({ page }) => {
-      await page.goto("/app/sign-in");
+      await page.goto("/sign-in");
       await enterEmail(page, locale, credentials(account).login);
       await enterPassword(page, locale, "not-the-password");
       await expect(page.getByRole("alert")).toContainText(copy.failed);
@@ -56,7 +56,7 @@ for (const locale of LOCALES) {
 
       const signOut = page.getByRole("button", { name: copy.signOut });
       await signOut.click();
-      await expect(page).toHaveURL(/\/app\/sign-in\?reason=signed-out$/);
+      await expect(page).toHaveURL(/\/sign-in\?reason=signed-out$/);
       await expect(page.getByRole("status").filter({ hasText: copy.signedOut })).toBeVisible();
 
       // The cookie session really ended on the server.
@@ -65,18 +65,18 @@ for (const locale of LOCALES) {
     });
 
     test("a deep link survives sign-in", async ({ page }) => {
-      await page.goto("/app/payroll");
-      await expect(page).toHaveURL(/\/app\/sign-in\?redirect=%2Fpayroll$/);
+      await page.goto("/payroll");
+      await expect(page).toHaveURL(/\/sign-in\?redirect=%2Fpayroll$/);
       const { login, password } = credentials(account);
       await enterEmail(page, locale, login);
       await enterPassword(page, locale, password);
-      await expect(page).toHaveURL(/\/app\/payroll$/);
+      await expect(page).toHaveURL(/\/payroll$/);
     });
 
     test("signing out in one tab signs out the other", async ({ context, page }) => {
       await signIn(page, locale, account);
       const other = await context.newPage();
-      await other.goto("/app/");
+      await other.goto("/");
       await expect(other.getByRole("heading", { level: 1 })).toContainText("Auth");
 
       await other.getByRole("button", { name: copy.signOut }).click();
@@ -87,7 +87,7 @@ for (const locale of LOCALES) {
 
     test("keyboard only: skip link, both steps, submit", async ({ page }) => {
       const { login, password } = credentials(account);
-      await page.goto("/app/sign-in");
+      await page.goto("/sign-in");
       await expect(page.getByRole("heading", { level: 1, name: copy.signIn })).toBeVisible();
       await page.keyboard.press("Tab");
       await expect(page.getByRole("link", { name: locale === "ar" ? "انتقل إلى المحتوى الرئيسي" : "Skip to main content" })).toBeFocused();
@@ -105,14 +105,14 @@ for (const locale of LOCALES) {
       await expect(page.getByLabel(copy.password, { exact: true })).toBeFocused();
       await page.keyboard.type(password);
       await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(/\/app\/$/);
+      await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/);
     });
   });
 }
 
 test.describe("permission-driven navigation against local Work Pulse", () => {
   const navNames = async (page: Page) => {
-    await page.goto("/app/");
+    await page.goto("/");
     const nav = page.getByRole("navigation", { name: COPY.en.nav });
     await expect(nav.getByRole("link", { name: "Home" })).toBeVisible();
     return nav.getByRole("link").allTextContents();

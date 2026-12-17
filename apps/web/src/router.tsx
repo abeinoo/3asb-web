@@ -159,8 +159,8 @@ export function createAppRouter({ queryClient, history }: AppRouterOptions) {
   return createRouter({
     routeTree,
     context: { queryClient },
-    // Served at /app on the Rails host (FD-03).
-    basepath: "/app",
+    // Served at the root of its own origin, https://3asb.com/ (FD-32).
+    basepath: "/",
     ...(history ? { history } : {}),
     defaultPendingComponent: PageLoading,
     defaultErrorComponent: InlineError,

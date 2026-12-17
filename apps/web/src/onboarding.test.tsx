@@ -13,7 +13,7 @@ const bodyOf = (route: string) => backend.bodies.filter((entry) => entry.route =
 
 describe("New to 3asb", () => {
   it("is reachable from sign-in and offers only what Work Pulse supports", async () => {
-    const { app } = renderApp({ path: "/app/sign-in" });
+    const { app } = renderApp({ path: "/sign-in" });
     await screen.findByRole("heading", { level: 1, name: "Sign in" });
     await userEvent.setup().click(screen.getByRole("link", { name: "Get started" }));
     await screen.findByRole("heading", { level: 1, name: "Get started with 3asb" });
@@ -22,8 +22,8 @@ describe("New to 3asb", () => {
     // Joining comes first: it is how most people start.
     const links = within(screen.getByRole("list")).getAllByRole("link");
     expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
-      ["Join an existing business", "/app/join"],
-      ["My business already added me", "/app/activate"],
+      ["Join an existing business", "/join"],
+      ["My business already added me", "/activate"],
     ]);
     // Creating a business is not in the API: stated, with nothing to press.
     const register = screen.getByRole("heading", { name: "Create a new business" }).closest("li")!;
@@ -35,7 +35,7 @@ describe("New to 3asb", () => {
 
   it("sends a signed-in user to the app instead", async () => {
     backend.signedIn = true;
-    const { app } = renderApp({ path: "/app/activate" });
+    const { app } = renderApp({ path: "/activate" });
     await screen.findByRole("heading", { level: 1, name: "Welcome, Mona" });
     expect(app.router.state.location.pathname).toBe("/");
   });
@@ -43,7 +43,7 @@ describe("New to 3asb", () => {
 
 describe("activation", () => {
   async function startWithPhone() {
-    const rendered = renderApp({ path: "/app/activate" });
+    const rendered = renderApp({ path: "/activate" });
     await screen.findByRole("heading", { level: 1, name: "Set up your account" });
     const user = userEvent.setup();
     await user.type(screen.getByRole("textbox", { name: /^Mobile number/ }), "010 1234 5678");
@@ -138,7 +138,7 @@ describe("activation", () => {
 
   it("explains an unavailable channel (the state on a server with no live messaging)", async () => {
     server.use(http.post("*/api/v1/auth/activation", () => otpFailure("channel_unavailable")));
-    renderApp({ path: "/app/activate" });
+    renderApp({ path: "/activate" });
     await screen.findByRole("heading", { level: 1, name: "Set up your account" });
     const user = userEvent.setup();
     await user.type(screen.getByRole("textbox", { name: /^Mobile number/ }), "010 1234 5678");
@@ -154,7 +154,7 @@ describe("activation", () => {
         HttpResponse.json(standardError("rate_limited", "req-429", [{ code: "otp.cooldown" }]), { status: 429, headers: { "Retry-After": "20" } }),
       ),
     );
-    renderApp({ path: "/app/activate" });
+    renderApp({ path: "/activate" });
     await screen.findByRole("heading", { level: 1, name: "Set up your account" });
     const user = userEvent.setup();
     await user.type(screen.getByRole("textbox", { name: /^Mobile number/ }), "010 1234 5678");
@@ -167,7 +167,7 @@ describe("activation", () => {
   });
 
   it("with an email, sends by email and asks no channel question", async () => {
-    renderApp({ path: "/app/activate" });
+    renderApp({ path: "/activate" });
     await screen.findByRole("heading", { level: 1, name: "Set up your account" });
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Use email instead" }));
@@ -181,7 +181,7 @@ describe("activation", () => {
 
 describe("joining with an invite link", () => {
   it("checks a pasted link, collects details, verifies the code and says the request was sent", async () => {
-    renderApp({ path: "/app/join" });
+    renderApp({ path: "/join" });
     await screen.findByRole("heading", { level: 1, name: "Join a business" });
     const user = userEvent.setup();
     await user.type(
@@ -215,7 +215,7 @@ describe("joining with an invite link", () => {
   });
 
   it("says when a link is not valid, on the field", async () => {
-    renderApp({ path: "/app/join" });
+    renderApp({ path: "/join" });
     await screen.findByRole("heading", { level: 1, name: "Join a business" });
     const user = userEvent.setup();
     await user.type(screen.getByRole("textbox", { name: /^Invite link or code/ }), "revoked-token");
@@ -225,14 +225,14 @@ describe("joining with an invite link", () => {
   });
 
   it("opens from the invite link itself and drops the token from the address", async () => {
-    const { app } = renderApp({ path: `/app/join?registration_token=${TEST_INVITE_TOKEN}` });
+    const { app } = renderApp({ path: `/join?registration_token=${TEST_INVITE_TOKEN}` });
     await screen.findByRole("heading", { level: 1, name: "Your details" });
     expect(app.router.state.location.search).toEqual({});
   });
 
   it("explains a business whose registration is switched off", async () => {
     server.use(http.post("*/api/v1/registration_requests", () => otpFailure("unavailable")));
-    renderApp({ path: `/app/join?registration_token=${TEST_INVITE_TOKEN}` });
+    renderApp({ path: `/join?registration_token=${TEST_INVITE_TOKEN}` });
     await screen.findByRole("heading", { level: 1, name: "Your details" });
     const user = userEvent.setup();
     await user.type(screen.getByRole("textbox", { name: /^First name/ }), "Salma");
@@ -249,7 +249,7 @@ describe("brand panel and languages", () => {
   });
 
   it("pairs the 3 seal with English and the ع seal with Arabic, and mirrors the page", async () => {
-    const english = renderApp({ path: "/app/sign-in", locale: "en" });
+    const english = renderApp({ path: "/sign-in", locale: "en" });
     await screen.findByRole("heading", { level: 1, name: "Sign in" });
     const aside = screen.getByRole("complementary", { name: "About 3asb" });
     // One logo per view, in the header at the top-start corner; the brand panel holds the artwork and tagline.
@@ -262,7 +262,7 @@ describe("brand panel and languages", () => {
     expect(document.documentElement.getAttribute("dir")).toBe("ltr");
     english.unmount();
 
-    renderApp({ path: "/app/sign-in", locale: "ar" });
+    renderApp({ path: "/sign-in", locale: "ar" });
     await screen.findByRole("heading", { level: 1, name: "تسجيل الدخول" });
     const arabicAside = screen.getByRole("complementary", { name: "عن عصب" });
     expect(within(screen.getByRole("banner")).getByRole("img", { name: "عصب" }).getAttribute("src")).toBe(arLockup);
@@ -274,7 +274,7 @@ describe("brand panel and languages", () => {
   });
 
   it("keeps what was typed when the language changes", async () => {
-    renderApp({ path: "/app/sign-in", locale: "en" });
+    renderApp({ path: "/sign-in", locale: "en" });
     await screen.findByRole("heading", { level: 1, name: "Sign in" });
     const user = userEvent.setup();
     await user.type(screen.getByRole("textbox", { name: /^Mobile number/ }), "010 1234 5678");

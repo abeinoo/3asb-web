@@ -45,7 +45,7 @@ export default defineConfig({
   ],
   webServer: {
     command: "npm run dev",
-    url: `http://localhost:${vitePort}/app/`,
+    url: `http://localhost:${vitePort}/`,
     env: { WORK_PULSE_ORIGIN: workPulseOrigin, VITE_DEV_PORT: String(vitePort) },
     reuseExistingServer: false,
     timeout: 60_000,

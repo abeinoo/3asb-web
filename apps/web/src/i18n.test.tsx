@@ -13,7 +13,7 @@ import faviconEn from "../../../docs/brand/identity/logo-v1/svg/favicon.svg";
 describe("Arabic and English, RTL and LTR", () => {
   it("Arabic renders right-to-left with Arabic copy and the Arabic favicon", async () => {
     const icon = document.head.appendChild(Object.assign(document.createElement("link"), { rel: "icon" }));
-    renderApp({ path: "/app/sign-in", locale: "ar" });
+    renderApp({ path: "/sign-in", locale: "ar" });
     await screen.findByRole("heading", { level: 1, name: "تسجيل الدخول" });
     expect(document.documentElement.lang).toBe("ar");
     expect(document.documentElement.dir).toBe("rtl");
@@ -24,7 +24,7 @@ describe("Arabic and English, RTL and LTR", () => {
   });
 
   it("the language switch flips direction and copy at once and saves the choice on this device only", async () => {
-    renderApp({ path: "/app/sign-in", locale: "ar" });
+    renderApp({ path: "/sign-in", locale: "ar" });
     await screen.findByRole("heading", { level: 1, name: "تسجيل الدخول" });
     const before = backend.log.length;
     const toggle = screen.getByRole("button", { name: "غيّر اللغة إلى English" });
@@ -40,7 +40,7 @@ describe("Arabic and English, RTL and LTR", () => {
   it("without a device choice, the account's preferred language applies after sign-in", async () => {
     backend.signedIn = true;
     backend.me = meContext({ preferredLocale: "ar" });
-    renderApp({ path: "/app/", locale: "en", localeIsChoice: false });
+    renderApp({ path: "/", locale: "en", localeIsChoice: false });
     await screen.findByRole("heading", { level: 1, name: "أهلًا، Mona" });
     expect(document.documentElement.dir).toBe("rtl");
   });
@@ -48,21 +48,21 @@ describe("Arabic and English, RTL and LTR", () => {
   it("a device choice wins over the account's preferred language", async () => {
     backend.signedIn = true;
     backend.me = meContext({ preferredLocale: "ar" });
-    renderApp({ path: "/app/", locale: "en", localeIsChoice: true });
+    renderApp({ path: "/", locale: "en", localeIsChoice: true });
     await screen.findByRole("heading", { level: 1, name: "Welcome, Mona" });
     await waitFor(() => expect(document.documentElement.dir).toBe("ltr"));
   });
 
   it("user data is isolated so an English name reads correctly in Arabic", async () => {
     backend.signedIn = true;
-    renderApp({ path: "/app/", locale: "ar" });
+    renderApp({ path: "/", locale: "ar" });
     const heading = await screen.findByRole("heading", { level: 1, name: "أهلًا، Mona" });
     expect(heading.querySelector("bdi")?.textContent).toBe("Mona");
   });
 
   it("the Arabic shell reads the business date from /me in the provisional Latin digits (FD-17, T1)", async () => {
     backend.signedIn = true;
-    renderApp({ path: "/app/", locale: "ar" });
+    renderApp({ path: "/", locale: "ar" });
     await screen.findByRole("heading", { level: 1, name: "أهلًا، Mona" });
     const date = screen.getByText(/2026/);
     expect(date.className).toContain("figures");

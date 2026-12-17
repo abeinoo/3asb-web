@@ -7,7 +7,7 @@ export default defineProject({
     name: "web",
     environment: "jsdom",
     // Same-origin as the dev server, so the client's absolute URLs resolve.
-    environmentOptions: { jsdom: { url: "http://localhost:5173/app/" } },
+    environmentOptions: { jsdom: { url: "http://localhost:5173/" } },
     include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["src/test/setup.ts"],
     css: { modules: { classNameStrategy: "non-scoped" } },

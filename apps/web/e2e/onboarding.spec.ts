@@ -30,7 +30,7 @@ test.describe("sign-in by mobile number against Work Pulse", () => {
   test("an owner gives a synthetic account a number; that account signs in with it", async ({ browser, page }) => {
     const owner = await browser.newContext({ storageState: sessionFile("owner"), baseURL: test.info().project.use.baseURL });
     const ownerPage = await owner.newPage();
-    await ownerPage.goto("/app/");
+    await ownerPage.goto("/");
     const email = credentials("auth-en").login;
     const status = await ownerPage.evaluate(
       async ({ email, phone }) => {
@@ -54,7 +54,7 @@ test.describe("sign-in by mobile number against Work Pulse", () => {
     expect(status).toBe(200);
 
     await useLocale(page, "en");
-    await page.goto("/app/sign-in");
+    await page.goto("/sign-in");
     const logins: unknown[] = [];
     page.on("request", (request) => {
       if (request.url().endsWith("/api/v1/auth/login")) logins.push((request.postDataJSON() as { login: string }).login);
@@ -63,7 +63,7 @@ test.describe("sign-in by mobile number against Work Pulse", () => {
     await page.getByRole("button", { name: COPY.en.continue, exact: true }).click();
     await page.getByLabel(COPY.en.password, { exact: true }).fill(credentials("auth-en").password);
     await page.getByRole("button", { name: COPY.en.submit, exact: true }).click();
-    await expect(page).toHaveURL(/\/app\/$/);
+    await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/);
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Auth");
     expect(logins).toEqual(["+201012340013"]);
     await page.getByRole("button", { name: COPY.en.signOut }).click();
@@ -79,7 +79,7 @@ for (const locale of LOCALES) {
     test.beforeEach(async ({ page }) => useLocale(page, locale));
 
     test("activation reaches Rails and explains that no message channel is live", async ({ page }) => {
-      await page.goto("/app/activate");
+      await page.goto("/activate");
       await expect(page.getByRole("heading", { level: 1, name: more.activate })).toBeVisible();
       await page.getByRole("textbox", { name: copy.phone }).fill("010 9999 0000");
       const response = page.waitForResponse((r) => r.url().endsWith("/api/v1/auth/activation"));
@@ -91,7 +91,7 @@ for (const locale of LOCALES) {
     });
 
     test("an unknown invite link is refused on the field", async ({ page }) => {
-      await page.goto("/app/join");
+      await page.goto("/join");
       await page.getByRole("textbox", { name: more.invite }).fill("synthetic-unknown-token");
       await page.getByRole("button", { name: copy.continue, exact: true }).click();
       await expect(page.getByText(more.invalidLink)).toBeVisible();
@@ -103,7 +103,7 @@ for (const locale of LOCALES) {
     test.use({ colorScheme: "dark" });
     test("stay in the light candidate palette and axe-clean", async ({ page }) => {
       await useLocale(page, locale);
-      await page.goto("/app/sign-in");
+      await page.goto("/sign-in");
       await expect(page.getByRole("heading", { level: 1, name: copy.signIn })).toBeVisible();
       const background = await page.locator("main").evaluate((element) => getComputedStyle(element).backgroundColor);
       expect(background).toBe("rgb(255, 255, 255)"); // Nuqta Paper
@@ -123,7 +123,7 @@ for (const locale of LOCALES) {
         test("sign-in steps and get started", async ({ page }) => {
           test.slow(); // up to eight full-page screenshots, each after an axe pass
           const shot = (name: string) => page.screenshot({ path: `${SCREENSHOT_DIR}/auth/${name}-${locale}-${width}-${scheme}.png`, fullPage: true });
-          await page.goto("/app/sign-in");
+          await page.goto("/sign-in");
           await expect(page.getByRole("heading", { level: 1, name: copy.signIn })).toBeVisible();
           await settle(page);
           await shot("1-sign-in-phone");
@@ -139,20 +139,20 @@ for (const locale of LOCALES) {
           await settle(page);
           await shot("2b-forgot-password");
 
-          await page.goto("/app/welcome");
+          await page.goto("/welcome");
           await expect(page.getByRole("heading", { level: 1, name: more.welcome })).toBeVisible();
           await settle(page);
           await shot("3-get-started");
 
           if (width !== 768) {
-            await page.goto("/app/activate");
+            await page.goto("/activate");
             await expect(page.getByRole("heading", { level: 1, name: more.activate })).toBeVisible();
             await settle(page);
             await shot("4-activate");
           }
 
           // The development-only OTP UI prototype (not connected; CG-011).
-          await page.goto("/app/prototype/otp");
+          await page.goto("/prototype/otp");
           await expect(page.getByRole("heading", { level: 1, name: more.proto })).toBeVisible();
           await page.getByRole("textbox").first().fill("1234");
           await settle(page);

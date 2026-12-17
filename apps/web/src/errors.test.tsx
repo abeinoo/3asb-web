@@ -20,7 +20,7 @@ describe("global error handling", () => {
         return undefined;
       }),
     );
-    renderApp({ path: "/app/" });
+    renderApp({ path: "/" });
     const heading = await screen.findByRole("heading", { level: 1, name: "We couldn't load this" }, { timeout: 8000 });
     const region = heading.closest("section")!;
     expect(region.textContent).toContain(commonCatalogs.en.errors.internal_error);
@@ -35,7 +35,7 @@ describe("global error handling", () => {
   it("a 403 or 404 is explained without a retry button, because retrying cannot help", async () => {
     backend.signedIn = true;
     server.use(http.get("*/api/v1/me", () => HttpResponse.json(standardError("forbidden", "req-403"), { status: 403 })));
-    renderApp({ path: "/app/" });
+    renderApp({ path: "/" });
     await screen.findByRole("heading", { level: 1, name: "We couldn't load this" });
     expect(screen.getByText(commonCatalogs.en.errors.forbidden)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
@@ -44,7 +44,7 @@ describe("global error handling", () => {
 
   it("the error icon always comes with a word (never colour alone)", async () => {
     server.use(http.get("*/api/v1/me", () => HttpResponse.json(standardError("not_found"), { status: 404 })));
-    renderApp({ path: "/app/" });
+    renderApp({ path: "/" });
     const heading = await screen.findByRole("heading", { level: 1, name: "We couldn't load this" });
     expect(heading.querySelector('[aria-hidden="true"] svg')).toBeTruthy();
   });

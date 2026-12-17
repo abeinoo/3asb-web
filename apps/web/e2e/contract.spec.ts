@@ -24,7 +24,7 @@ test.describe("as staff without a role", () => {
   test.use({ storageState: sessionFile("staff") });
 
   test("CG-002: a CSRF refusal and a permission refusal look the same", async ({ page }, testInfo) => {
-    await page.goto("/app/");
+    await page.goto("/");
     const probes = await page.evaluate(async () => {
       const read = async (response: Response): Promise<Probe> => ({
         status: response.status,
@@ -57,7 +57,7 @@ test.describe("as owner", () => {
   test.use({ storageState: sessionFile("owner") });
 
   test("GET /me returns every field the MeContext schema requires", async ({ page }, testInfo) => {
-    await page.goto("/app/");
+    await page.goto("/");
     const body = (await page.evaluate(async () => (await fetch("/api/v1/me", { headers: { Accept: "application/json" } })).json())) as {
       data: Record<string, Record<string, unknown>>;
     };
@@ -77,7 +77,7 @@ test.describe("as owner", () => {
 });
 
 test("CG-001: the CSRF token arrives in data.csrf_token, documented only in prose", async ({ page }) => {
-  await page.goto("/app/sign-in");
+  await page.goto("/sign-in");
   const body = await page.evaluate(async () => (await fetch("/api/v1/auth/csrf", { headers: { Accept: "application/json" } })).json());
   expect(shape(body)).toEqual({ success: true, data: { csrf_token: "string", header: "string", param: "string" }, meta: {}, request_id: "string" });
 });
