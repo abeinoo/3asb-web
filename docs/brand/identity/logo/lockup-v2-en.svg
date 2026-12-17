@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-45.5 8 307.5 100"><title>3asb lockup v2 (draft)</title><defs><clipPath id="wm-en"><rect x="46" y="0" width="230" height="140"/></clipPath></defs><g clip-path="url(#wm-en)">
+<title>3asb</title>
+<path d="M6,16 A18,18 0 0 1 6,52 A24,24 0 0 1 6,100" fill="none" stroke="#1C1A17" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M112,44 L112,100" fill="none" stroke="#1C1A17" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M164,44 L152,44 A14,14 0 0 0 152,72 A14,14 0 0 1 152,100 L140,100" fill="none" stroke="#1C1A17" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M192,16 L192,100" fill="none" stroke="#1C1A17" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="84" cy="72" r="28" fill="none" stroke="#1C1A17" stroke-width="12"/><circle cx="220" cy="72" r="28" fill="none" stroke="#1C1A17" stroke-width="12"/>
+</g><g transform="translate(-50.43,11.33) scale(0.7777)"><path d="M47.94,20.86 C55.94,8.86 79.94,8.86 83.94,26.86 C86.94,42.86 73.94,52.86 59.94,53.86 C81.94,54.86 103.93,66.86 101.93,86.86 C99.94,108.86 61.94,112.86 23.94,100.86" fill="none" stroke="#1C1A17" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><circle cx="47.94" cy="20.86" r="12.5" fill="#1C1A17"/><circle cx="59.94" cy="53.86" r="12.5" fill="#1C1A17"/><circle cx="23.94" cy="100.86" r="12.5" fill="#1C1A17"/></g></svg>

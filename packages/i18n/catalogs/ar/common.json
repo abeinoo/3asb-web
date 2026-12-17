@@ -1,0 +1,18 @@
+{
+  "$meta": {
+    "status": "draft",
+    "review": "needs-native-review",
+    "note": "Draft Arabic copy written by Claude. It needs review by a native Arabic speaker before any release. Do not treat as final."
+  },
+  "errors": {
+    "bad_request": "تعذّرت معالجة هذا الطلب. راجع البيانات وحاول مرة أخرى.",
+    "unauthenticated": "انتهت جلستك. سجّل الدخول مرة أخرى للمتابعة.",
+    "forbidden": "ليست لديك صلاحية للقيام بهذا الإجراء.",
+    "not_found": "لم نعثر على هذا العنصر. ربما حُذف، أو أنه غير متاح لك.",
+    "conflict": "عدّل شخص آخر هذا العنصر. أعد التحميل لرؤية أحدث نسخة، ثم حاول مرة أخرى.",
+    "validation_failed": "بعض الحقول تحتاج إلى مراجعة. صحّحها وحاول مرة أخرى.",
+    "business_rule_violation": "لا يمكن تنفيذ هذا الإجراء الآن. راجع التفاصيل أدناه.",
+    "rate_limited": "محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى.",
+    "internal_error": "حدث خطأ من جهتنا. حاول مرة أخرى، وإذا تكرر ذلك فشارك رمز المرجع مع فريق الدعم."
+  }
+}

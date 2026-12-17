@@ -1,0 +1,18 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-4);
+  max-inline-size: var(--layout-content-max);
+}
+
+.muted {
+  color: var(--3asb-role-text-secondary);
+}
+
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--layout-control-height);
+  font-size: var(--3asb-type-label-font-size);
+  font-weight: var(--3asb-type-label-font-weight);
+}

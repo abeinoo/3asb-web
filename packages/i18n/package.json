@@ -1,0 +1,19 @@
+{
+  "name": "@3asb/i18n",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared Arabic and English message catalogs (ICU message syntax). Phase 1: API error-code messages only. Arabic strings are drafts awaiting native review.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./catalogs/*": "./catalogs/*"
+  },
+  "dependencies": {
+    "@3asb/api": "0.0.0",
+    "@3asb/core": "0.0.0"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json"
+  }
+}

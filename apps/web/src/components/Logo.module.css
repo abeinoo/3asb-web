@@ -1,0 +1,14 @@
+/* Minimum lockup height is 24 px (logo-v1 README, "Usage"). */
+.logo {
+  display: inline-flex;
+}
+
+.logo img {
+  display: block;
+  block-size: 2rem;
+  inline-size: auto;
+}
+
+.logo[data-size="large"] img {
+  block-size: 3rem;
+}

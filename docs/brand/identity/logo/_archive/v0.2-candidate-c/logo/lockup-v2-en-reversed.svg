@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-32 8 294 100"><title>3asb lockup v2 (LTR, draft)</title><defs><clipPath id="asb"><rect x="46" y="0" width="230" height="130"/></clipPath></defs><g clip-path="url(#asb)">
+<title>3asb</title>
+<path d="M6,16 A18,18 0 0 1 6,52 A24,24 0 0 1 6,100" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M112,44 L112,100" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M164,44 L152,44 A14,14 0 0 0 152,72 A14,14 0 0 1 152,100 L140,100" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M192,16 L192,100" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="84" cy="72" r="28" fill="none" stroke="#FFFFFF" stroke-width="12"/><circle cx="220" cy="72" r="28" fill="none" stroke="#FFFFFF" stroke-width="12"/>
+</g><g transform="translate(-45,5) scale(0.875)"><path d="M40.00,24.00 C48.00,12.00 72.00,12.00 74.00,28.00 C75.00,41.00 64.00,46.00 52.00,46.00 C80.00,48.00 98.00,62.00 96.00,82.00 C94.00,106.00 54.00,110.00 22.00,94.00" fill="none" stroke="#FFAD14" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/></g></svg>

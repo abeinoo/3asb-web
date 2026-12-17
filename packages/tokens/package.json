@@ -1,0 +1,16 @@
+{
+  "name": "@3asb/tokens",
+  "version": "0.0.0",
+  "private": true,
+  "description": "3asb design tokens. DRAFT: transcribed only from docs/brand/identity (draft v0.1, awaiting owner approval). The single replaceable home for brand values; no component may hard-code one.",
+  "type": "module",
+  "sideEffects": ["./dist/tokens.css"],
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens.css": "./dist/tokens.css",
+    "./tokens.json": "./tokens.json"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json"
+  }
+}

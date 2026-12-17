@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 6 384 106" role="img" aria-label="3asb">
+<title>3asb</title>
+<g transform="translate(0,10) scale(0.7666666666666667)"><circle cx="60.0" cy="60.0" r="54" fill="#FFAD14"/><circle cx="60.0" cy="60.0" r="52" fill="none" stroke="#1C1A17" stroke-width="8"/><path d="M55.0,30.0 A13,13 0 0 1 55.0,56.0 A17,17 0 0 1 55.0,90.0 L47.0,90.0" fill="none" stroke="#1C1A17" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="translate(118,0)"><path d="M6,16 A18,18 0 0 1 6,52 A24,24 0 0 1 6,100" fill="none" stroke="#1C1A17" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M112,44 L112,100" fill="none" stroke="#1C1A17" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M164,44 L152,44 A14,14 0 0 0 152,72 A14,14 0 0 1 152,100 L140,100" fill="none" stroke="#1C1A17" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M192,16 L192,100" fill="none" stroke="#1C1A17" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="84" cy="72" r="28" fill="none" stroke="#1C1A17" stroke-width="12"/><circle cx="220" cy="72" r="28" fill="none" stroke="#1C1A17" stroke-width="12"/></g>
+</svg>

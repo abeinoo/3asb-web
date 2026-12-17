@@ -1,0 +1,29 @@
+/*
+ * PROVISIONAL LAYOUT VALUES. THESE ARE NOT BRAND TOKENS.
+ *
+ * The brand documents define no spacing, radius, elevation or breakpoints
+ * (architecture §11.4). These are plain engineering defaults on a 4 px grid, kept
+ * in this one file so approved brand values can replace them in one change.
+ * Colours, fonts, type and motion come only from @3asb/tokens (draft).
+ *
+ * Breakpoint (CSS cannot use a variable in a media query): 48rem (768 px).
+ * Search for "48rem" to change it everywhere.
+ */
+:root {
+  --layout-space-1: 0.25rem;
+  --layout-space-2: 0.5rem;
+  --layout-space-3: 0.75rem;
+  --layout-space-4: 1rem;
+  --layout-space-5: 1.5rem;
+  --layout-space-6: 2rem;
+  --layout-space-7: 3rem;
+  --layout-radius-control: 0.375rem;
+  --layout-radius-card: 0.5rem;
+  /* WCAG 2.2 target size (2.5.8) needs 24 px; 44 px keeps touch targets comfortable. */
+  --layout-control-height: 2.75rem;
+  --layout-sidebar-width: 16rem;
+  --layout-content-max: 72rem;
+  --layout-form-max: 26rem;
+  --layout-border-width: 1px;
+  --layout-focus-width: 2px;
+}

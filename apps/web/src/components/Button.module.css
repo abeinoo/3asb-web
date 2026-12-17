@@ -1,0 +1,58 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--layout-space-2);
+  min-block-size: var(--layout-control-height);
+  padding-block: 0;
+  padding-inline: var(--layout-space-4);
+  border: var(--layout-border-width) solid transparent;
+  border-radius: var(--layout-radius-control);
+  font: inherit;
+  font-size: var(--3asb-type-label-font-size);
+  font-weight: var(--3asb-type-label-font-weight);
+  line-height: var(--3asb-type-label-line-height);
+  letter-spacing: var(--3asb-type-label-letter-spacing);
+  cursor: pointer;
+  transition:
+    opacity var(--3asb-motion-duration-fast) var(--3asb-motion-ease-standard),
+    transform var(--3asb-motion-duration-fast) var(--3asb-motion-ease-standard);
+}
+
+/*
+ * Primary: ink fill, paper text (colors.md: ink is for primary buttons). Dark mode swaps through the roles.
+ * A surface may set --button-primary-fill / --button-primary-text (the auth screens' candidate palette does).
+ */
+.button[data-variant="primary"] {
+  background: var(--button-primary-fill, var(--3asb-role-text));
+  color: var(--button-primary-text, var(--3asb-role-background));
+}
+
+.button[data-variant="quiet"] {
+  background: transparent;
+  color: var(--3asb-role-text);
+  border-color: var(--3asb-role-text-secondary);
+}
+
+.button[data-block] {
+  inline-size: 100%;
+}
+
+.button[data-hovered] {
+  opacity: 0.88;
+}
+
+.button[data-pressed] {
+  transform: scale(0.98);
+}
+
+.button[data-focus-visible] {
+  outline: var(--layout-focus-width) solid var(--3asb-role-text);
+  outline-offset: 2px;
+}
+
+.button[data-disabled],
+.button[data-pending] {
+  cursor: default;
+  opacity: 0.6;
+}

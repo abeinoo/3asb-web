@@ -1,0 +1,851 @@
+/*
+ * Sign-in and onboarding in the Concept 3 (Nuqta) CANDIDATE palette:
+ * --3asb-candidate-nuqta-* (brand-ideation.md, "Colour palette (candidates)").
+ * DRAFT and exploratory, at the owner's request (FD-30). It is not the approved
+ * identity: the signed-in app keeps the Khatm tokens. Spacing comes from the
+ * provisional layout.css. Logical properties only: everything mirrors.
+ *
+ * Light only. The Nuqta candidates define no dark palette, and inventing one
+ * would invent brand colours, so these screens stay light whatever the system
+ * setting (an open decision, FD-30).
+ *
+ * Breakpoints: 64rem (two panels), 36rem (wider mobile header). Search for them.
+ */
+
+/* --- Frame --- */
+
+.layout {
+  /* The candidate palette, mapped onto the roles every component already reads. */
+  --nuqta-ink: var(--3asb-candidate-nuqta-date-ink);
+  --3asb-role-background: var(--3asb-candidate-nuqta-paper);
+  --3asb-role-text: var(--nuqta-ink);
+  /* Date Ink softened toward Paper: about 7:1 on Paper, for hints and secondary text. */
+  --3asb-role-text-secondary: color-mix(in srgb, var(--nuqta-ink) 74%, var(--3asb-candidate-nuqta-paper));
+  --3asb-role-divider: var(--3asb-candidate-nuqta-sand);
+  --3asb-role-error: var(--3asb-candidate-nuqta-pomegranate);
+  --3asb-role-success: var(--3asb-candidate-nuqta-teal);
+  --3asb-role-signature: var(--3asb-candidate-nuqta-marigold);
+  /* Marigold for primary actions, with Date Ink text (8.0:1). */
+  --button-primary-fill: var(--3asb-candidate-nuqta-marigold);
+  --button-primary-text: var(--nuqta-ink);
+  --auth-sheet-radius: var(--layout-space-5);
+
+  color-scheme: light;
+  display: grid;
+  grid-template-areas:
+    "bar"
+    "brand"
+    "main";
+  grid-template-rows: auto auto 1fr;
+  min-block-size: 100dvh;
+  background: var(--3asb-candidate-nuqta-sand);
+  color: var(--3asb-role-text);
+}
+
+/* Small screens: the bar, the brand and the form are the layout's own rows. */
+.formSide {
+  display: contents;
+}
+
+.bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--layout-space-4);
+  padding: var(--layout-space-4) var(--layout-space-5) var(--layout-space-2);
+}
+
+/* The horizontal lockup at 32px: clear space is half the symbol's height (16px), kept by the bar's padding and gap. */
+.barLogo {
+  display: block;
+  flex: none;
+  block-size: var(--layout-space-6);
+  inline-size: auto;
+}
+
+/* The form sits on a Paper sheet that rises over the Sand header. */
+.main {
+  grid-area: main;
+  display: flex;
+  justify-content: center;
+  padding: var(--layout-space-6) var(--layout-space-5) var(--layout-space-7);
+  border-start-start-radius: var(--auth-sheet-radius);
+  border-start-end-radius: var(--auth-sheet-radius);
+  background: var(--3asb-candidate-nuqta-paper);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-4);
+  inline-size: 100%;
+  max-inline-size: var(--layout-form-max);
+}
+
+/* A heading and its intro read as one unit; the form starts a clear step below. */
+.panel > h1 + p {
+  margin-block-start: calc(var(--layout-space-2) - var(--layout-space-4));
+}
+
+/* --- Brand --- */
+
+.brand {
+  grid-area: brand;
+  padding: var(--layout-space-3) var(--layout-space-5) var(--layout-space-5);
+  color: var(--nuqta-ink);
+}
+
+/* The artwork and the tagline are one group. */
+.brandInner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-3);
+}
+
+.tagline {
+  font-size: var(--3asb-type-body-sm-font-size);
+  font-weight: var(--3asb-font-weight-semibold);
+  line-height: var(--3asb-type-body-sm-line-height);
+}
+
+/* Teal on Sand is about 4:1, enough only for large text: Date Ink here, Teal at display size (64rem+). */
+.taglineTotal {
+  white-space: nowrap;
+}
+
+/* The full stop's nuqta: a small Marigold rhombus after the last word. */
+.taglineNuqta {
+  display: inline-block;
+  inline-size: 0.4em;
+  block-size: 0.4em;
+  margin-inline-start: 0.3em;
+  vertical-align: 0.1em;
+  background: var(--3asb-candidate-nuqta-marigold);
+  transform: rotate(45deg);
+}
+
+/* --- Nuqta tiles --- */
+
+.mosaic {
+  display: grid;
+  gap: var(--layout-space-2);
+}
+
+.mosaic[data-variant="panel"] {
+  display: none;
+  grid-template-columns: repeat(6, 1fr);
+}
+
+/* Tiles stay small on tablets: the strip is an accent, not a banner. */
+.mosaic[data-variant="strip"] {
+  grid-template-columns: repeat(10, 1fr);
+  gap: var(--layout-space-1);
+  max-inline-size: 26rem;
+}
+
+/* Fewer tiles on the narrowest screens, so each stays a readable shape. */
+@media (max-width: 35.99rem) {
+  .mosaic[data-variant="strip"] {
+    grid-template-columns: repeat(7, 1fr);
+  }
+
+  .mosaic[data-variant="strip"] .tile:nth-child(n + 8) {
+    display: none;
+  }
+}
+
+.tile {
+  aspect-ratio: 1;
+}
+
+.tile[data-tone="marigold"] { background: var(--3asb-candidate-nuqta-marigold); }
+.tile[data-tone="teal"] { background: var(--3asb-candidate-nuqta-teal); }
+.tile[data-tone="pomegranate"] { background: var(--3asb-candidate-nuqta-pomegranate); }
+.tile[data-tone="ink"] { background: var(--nuqta-ink); }
+.tile[data-tone="mist"] { background: var(--3asb-candidate-nuqta-mist); }
+.tile[data-tone="paper"] { background: var(--3asb-candidate-nuqta-paper); }
+
+.tile[data-shape="quarterSS"] { border-start-start-radius: 100%; }
+.tile[data-shape="quarterSE"] { border-start-end-radius: 100%; }
+.tile[data-shape="quarterES"] { border-end-start-radius: 100%; }
+.tile[data-shape="quarterEE"] { border-end-end-radius: 100%; }
+.tile[data-shape="circle"] { border-radius: 50%; }
+
+.tile[data-shape="half"] {
+  border-start-start-radius: 100% 100%;
+  border-start-end-radius: 100% 100%;
+}
+
+/* The nuqta: the reed pen's rhombic dot (ideation board: rotate 45°, scale .62). */
+.tile[data-shape="nuqta"] {
+  border-radius: 8%;
+  transform: rotate(45deg) scale(0.62);
+}
+
+@media (min-width: 36rem) {
+  .tagline {
+    font-size: var(--3asb-type-body-font-size);
+    line-height: var(--3asb-type-body-line-height);
+  }
+}
+
+/* --- Two panels --- */
+
+@media (min-width: 64rem) {
+  .layout {
+    grid-template-areas: "form brand";
+    grid-template-columns: minmax(28rem, 1fr) minmax(0, 1fr);
+    grid-template-rows: 1fr;
+    background: var(--3asb-candidate-nuqta-paper);
+  }
+
+  .formSide {
+    grid-area: form;
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+  }
+
+  /* The bar shares the form's column: the logo sits on the form's start edge, the switch on its end edge. */
+  .bar {
+    box-sizing: content-box;
+    inline-size: 100%;
+    max-inline-size: var(--layout-form-max);
+    margin-inline: auto;
+    padding: var(--layout-space-6) 0;
+  }
+
+  /* Slightly above the optical centre: the form's weight sits where the eye lands first. */
+  .main {
+    flex: 1;
+    align-items: center;
+    padding: var(--layout-space-5) var(--layout-space-7) 14vh;
+    border-radius: 0;
+  }
+
+  .brand {
+    position: sticky;
+    inset-block-start: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    block-size: 100dvh;
+    padding: var(--layout-space-7);
+    background: var(--3asb-candidate-nuqta-sand);
+  }
+
+  /* Artwork and tagline share one measure, centred in the panel, aligned to its start edge. */
+  .brandInner {
+    gap: var(--layout-space-7);
+    inline-size: 100%;
+    max-inline-size: 30rem;
+  }
+
+  .mosaic[data-variant="panel"] {
+    display: grid;
+    inline-size: 100%;
+  }
+
+  .mosaic[data-variant="strip"] {
+    display: none;
+  }
+
+  .tagline {
+    display: flex;
+    flex-direction: column;
+    gap: var(--layout-space-1);
+    /* Scales with the panel between two type-scale steps (h2 → display 2), so the longest line always fits. */
+    font-size: clamp(var(--3asb-type-h2-font-size), 3.4vw, var(--3asb-type-display-2-font-size));
+    font-weight: var(--3asb-type-display-2-font-weight);
+    line-height: var(--3asb-type-display-2-line-height);
+    letter-spacing: var(--3asb-type-display-2-letter-spacing);
+    text-wrap: balance;
+  }
+
+  .taglineTotal {
+    color: var(--3asb-candidate-nuqta-teal);
+  }
+}
+
+/* Short desktop windows: the panel keeps its balance without scrolling. */
+@media (min-width: 64rem) and (max-height: 45rem) {
+  .brandInner {
+    gap: var(--layout-space-6);
+  }
+
+  .mosaic[data-variant="panel"] {
+    max-inline-size: 24rem;
+  }
+
+  .tagline {
+    font-size: var(--3asb-type-h2-font-size);
+    line-height: var(--3asb-type-h2-line-height);
+  }
+}
+
+/* --- Content --- */
+
+.muted {
+  color: var(--3asb-role-text-secondary);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-4);
+  margin-block-start: var(--layout-space-2);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--layout-space-2) var(--layout-space-4);
+}
+
+.divider {
+  margin-block: var(--layout-space-2);
+  border: 0;
+  border-block-start: var(--layout-border-width) solid var(--3asb-role-divider);
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--layout-space-3);
+  padding: var(--layout-space-3) var(--layout-space-4);
+  border-radius: var(--layout-radius-card);
+  background: var(--3asb-candidate-nuqta-sand);
+}
+
+/* Notices on these screens: information on Mist with a Teal rule; errors keep Pomegranate (5.45:1 on Paper). */
+.panel [data-tone="info"] {
+  border-color: transparent;
+  border-inline-start-color: var(--3asb-candidate-nuqta-teal);
+  background: var(--3asb-candidate-nuqta-mist);
+}
+
+.identityText {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.identityValue {
+  overflow-wrap: anywhere;
+  font-weight: var(--3asb-font-weight-semibold);
+}
+
+.small {
+  font-size: var(--3asb-type-body-sm-font-size);
+  line-height: var(--3asb-type-body-sm-line-height);
+}
+
+/* --- Fields --- */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-2);
+}
+
+.label {
+  font-size: var(--3asb-type-label-font-size);
+  font-weight: var(--3asb-type-label-font-weight);
+  line-height: var(--3asb-type-label-line-height);
+  letter-spacing: var(--3asb-type-label-letter-spacing);
+}
+
+.hint {
+  color: var(--3asb-role-text-secondary);
+  font-size: var(--3asb-type-body-sm-font-size);
+  line-height: var(--3asb-type-body-sm-line-height);
+}
+
+.error {
+  color: var(--3asb-role-error);
+  font-size: var(--3asb-type-body-sm-font-size);
+  line-height: var(--3asb-type-body-sm-line-height);
+}
+
+/* Border uses the secondary-text role: above 3:1 against the background in both modes (WCAG 1.4.11). */
+.input,
+.inputGroup,
+.dial {
+  min-block-size: var(--layout-control-height);
+  border: var(--layout-border-width) solid var(--3asb-role-text-secondary);
+  border-radius: var(--layout-radius-control);
+  background: var(--3asb-role-background);
+  color: var(--3asb-role-text);
+}
+
+.input {
+  inline-size: 100%;
+  padding-inline: var(--layout-space-3);
+  font: inherit;
+}
+
+.input[dir="ltr"] {
+  text-align: start;
+}
+
+.input[data-focused],
+.inputGroup[data-focus-within],
+.dial:focus-within {
+  outline: var(--layout-focus-width) solid var(--3asb-role-text);
+  outline-offset: 1px;
+}
+
+.input[data-invalid],
+.inputGroup[data-invalid] {
+  border-color: var(--3asb-role-error);
+  border-width: var(--layout-focus-width);
+}
+
+.codeInput {
+  letter-spacing: 0.2em;
+}
+
+.inputGroup {
+  display: flex;
+  align-items: stretch;
+}
+
+.groupInput {
+  flex: 1;
+  min-inline-size: 0;
+  padding-inline: var(--layout-space-3);
+  border: 0;
+  border-radius: var(--layout-radius-control);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.reveal {
+  flex: none;
+  min-inline-size: var(--layout-control-height);
+  padding-inline: var(--layout-space-3);
+  border: 0;
+  border-radius: var(--layout-radius-control);
+  background: transparent;
+  color: var(--3asb-role-text);
+  font: inherit;
+  font-size: var(--3asb-type-label-font-size);
+  font-weight: var(--3asb-type-label-font-weight);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.reveal[data-focus-visible] {
+  outline: var(--layout-focus-width) solid var(--3asb-role-text);
+  outline-offset: -4px;
+}
+
+/*
+ * Phone: code box and number, one control with one border. The row is LTR in
+ * both languages (a number's geometry). The group carries the focus ring and the
+ * error border; the part being used is tinted Mist, so focus is never ambiguous.
+ */
+.phoneRow {
+  display: flex;
+  align-items: stretch;
+  min-block-size: var(--layout-control-height);
+  border: var(--layout-border-width) solid var(--3asb-role-text-secondary);
+  border-radius: var(--layout-radius-control);
+  background: var(--3asb-role-background);
+}
+
+.phoneRow:focus-within {
+  outline: var(--layout-focus-width) solid var(--3asb-role-text);
+  outline-offset: 1px;
+}
+
+.phoneRow:has([data-invalid]) {
+  border-color: var(--3asb-role-error);
+  border-width: var(--layout-focus-width);
+}
+
+.phoneRow:has([data-disabled]) {
+  opacity: 0.6;
+}
+
+.dial {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--layout-space-2);
+  padding-inline: var(--layout-space-3);
+}
+
+.phoneRow .dial {
+  min-block-size: auto;
+  border: 0;
+  /* Physical: the row is always LTR, so this is the divider before the number. */
+  border-inline-end: var(--layout-border-width) solid var(--3asb-role-text-secondary);
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+  background: transparent;
+}
+
+.phoneRow .dial:focus-within {
+  outline: none;
+  background: var(--3asb-candidate-nuqta-mist);
+}
+
+.dial[data-overridden] {
+  color: var(--3asb-role-text-secondary);
+}
+
+.dialChevron {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-block-end: var(--layout-focus-width) solid currentColor;
+  border-inline-end: var(--layout-focus-width) solid currentColor;
+  transform: translateY(-25%) rotate(45deg);
+}
+
+/* The native select covers the box: its own list, keyboard and screen-reader support. */
+.dialSelect {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  opacity: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.phoneInput {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.phoneRow .phoneInput {
+  min-block-size: auto;
+  border: 0;
+  background: transparent;
+  outline: none;
+}
+
+.phoneRow .phoneInput[data-invalid] {
+  border-width: 0;
+}
+
+/* --- Label row: a label with an action at its end ("Forgot password?") --- */
+
+.labelRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--layout-space-1) var(--layout-space-3);
+}
+
+.labelRow .textButton {
+  min-block-size: var(--layout-space-5);
+}
+
+/* --- One-time code: six boxes over one native input --- */
+
+.otp {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--otp-length, 6), minmax(0, 1fr));
+  gap: var(--layout-space-2);
+  max-inline-size: calc(var(--otp-length, 6) * 3.5rem);
+}
+
+/*
+ * The real input lies over the boxes, invisible: typing, pasting, autofill
+ * (one-time-code), selection and the screen reader all use it. The boxes only draw.
+ */
+.otpNative {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font: inherit;
+  opacity: 0;
+  cursor: text;
+}
+
+.otpBox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 5;
+  min-block-size: var(--layout-control-height);
+  border: var(--layout-border-width) solid var(--3asb-role-text-secondary);
+  border-radius: var(--layout-radius-control);
+  background: var(--3asb-role-background);
+  font-size: var(--3asb-type-h3-font-size);
+  font-weight: var(--3asb-font-weight-semibold);
+  line-height: 1;
+  transition: border-color var(--3asb-motion-duration-fast) var(--3asb-motion-ease-standard);
+}
+
+.otpBox[data-filled] {
+  border-color: var(--3asb-role-text);
+}
+
+.otpBox[data-active] {
+  outline: var(--layout-focus-width) solid var(--3asb-role-text);
+  outline-offset: 1px;
+}
+
+.otp[data-invalid] .otpBox {
+  border-color: var(--3asb-role-error);
+  border-width: var(--layout-focus-width);
+}
+
+.otp:has(.otpNative[data-disabled]) .otpBox {
+  opacity: 0.6;
+}
+
+/* --- Channel radios --- */
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-2);
+}
+
+.choiceRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--layout-space-2) var(--layout-space-5);
+}
+
+.radio {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--layout-space-2);
+  min-block-size: var(--layout-control-height);
+  cursor: pointer;
+}
+
+.radioMark {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  border: var(--layout-focus-width) solid var(--3asb-role-text-secondary);
+  border-radius: 50%;
+  transition: border-width var(--3asb-motion-duration-fast) var(--3asb-motion-ease-standard);
+}
+
+.radio[data-selected] .radioMark {
+  border-width: 0.375rem;
+  border-color: var(--3asb-role-text);
+}
+
+.radio[data-focus-visible] .radioMark {
+  outline: var(--layout-focus-width) solid var(--3asb-role-text);
+  outline-offset: 2px;
+}
+
+.radio[data-disabled] {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* --- Text buttons and links --- */
+
+.textButton,
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--layout-space-6);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--3asb-role-text);
+  font: inherit;
+  font-size: var(--3asb-type-label-font-size);
+  font-weight: var(--3asb-type-label-font-weight);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+/* Links to another page take the Teal accent (4.9:1 on Paper); in-page actions stay Date Ink. */
+.textLink {
+  color: var(--3asb-candidate-nuqta-teal);
+}
+
+.textButton[data-focus-visible] {
+  outline: var(--layout-focus-width) solid var(--3asb-role-text);
+  outline-offset: 2px;
+}
+
+.textButton[data-disabled] {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* --- Status badge ("Not available yet") --- */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--layout-space-1);
+  padding: 0 var(--layout-space-2);
+  border-radius: var(--layout-radius-control);
+  background: var(--3asb-candidate-nuqta-sand);
+  color: var(--3asb-role-text);
+  font-size: var(--3asb-type-body-sm-font-size);
+  font-weight: var(--3asb-font-weight-semibold);
+  line-height: var(--3asb-type-body-sm-line-height);
+  white-space: nowrap;
+}
+
+/* --- Welcome options --- */
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Icon tile, words, chevron: the chevron mirrors with the reading direction. */
+.option {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--layout-space-4);
+  padding: var(--layout-space-4);
+  border: var(--layout-focus-width) solid var(--3asb-candidate-nuqta-sand);
+  border-radius: var(--layout-radius-card);
+  transition: border-color var(--3asb-motion-duration-fast) var(--3asb-motion-ease-standard);
+}
+
+.option:hover {
+  border-color: var(--3asb-role-text);
+}
+
+.option:focus-within {
+  outline: var(--layout-focus-width) solid var(--3asb-role-text);
+  outline-offset: 2px;
+}
+
+.optionText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-1);
+  min-inline-size: 0;
+}
+
+/* One Nuqta shape per option, on a Sand tile (decorative; the words carry the meaning). */
+.optionTile {
+  display: grid;
+  place-items: center;
+  inline-size: var(--layout-control-height);
+  block-size: var(--layout-control-height);
+  border-radius: var(--layout-radius-control);
+  background: var(--3asb-candidate-nuqta-sand);
+}
+
+.optionTile::before {
+  content: "";
+  inline-size: 55%;
+  block-size: 55%;
+}
+
+.optionTile[data-shape="quarter"]::before {
+  border-start-start-radius: 100%;
+  background: var(--3asb-candidate-nuqta-marigold);
+}
+
+.optionTile[data-shape="half"]::before {
+  border-start-start-radius: 100% 100%;
+  border-start-end-radius: 100% 100%;
+  background: var(--3asb-candidate-nuqta-teal);
+}
+
+.optionTile[data-shape="nuqta"]::before {
+  border-radius: 8%;
+  background: var(--3asb-role-text-secondary);
+  transform: rotate(45deg) scale(0.75);
+}
+
+.optionChevron {
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  margin-inline-end: var(--layout-space-1);
+  border-block-start: var(--layout-focus-width) solid currentColor;
+  border-inline-end: var(--layout-focus-width) solid currentColor;
+  transform: rotate(45deg);
+}
+
+/* The unavailable card has no chevron: its words take the room. */
+.option[data-unavailable] {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+/* Points to the inline end: right in English, left in Arabic. */
+.optionChevron:dir(rtl) {
+  transform: rotate(-45deg);
+}
+
+/* Links in two cards, a heading in the third: the same size either way. */
+.optionTitle {
+  font-size: inherit;
+  font-weight: var(--3asb-font-weight-semibold);
+  line-height: inherit;
+  text-decoration: none;
+}
+
+/* The whole card is the link's target; the link text stays the accessible name. */
+.optionTitle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.optionTitle:focus-visible {
+  outline: none;
+}
+
+.option[data-unavailable] {
+  border-style: dashed;
+  background: transparent;
+}
+
+.option[data-unavailable]:hover {
+  border-color: var(--3asb-candidate-nuqta-sand);
+}
+
+/* --- Prototype frame (development only) --- */
+
+.prototypeBanner {
+  padding: var(--layout-space-3) var(--layout-space-4);
+  border: var(--layout-focus-width) dashed var(--3asb-candidate-nuqta-pomegranate);
+  border-radius: var(--layout-radius-card);
+  font-size: var(--3asb-type-body-sm-font-size);
+  line-height: var(--3asb-type-body-sm-line-height);
+}
+
+.prototypeBanner strong {
+  color: var(--3asb-candidate-nuqta-pomegranate);
+}
+
+.stateRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--layout-space-1) var(--layout-space-4);
+}

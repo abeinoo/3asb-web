@@ -1,0 +1,32 @@
+.frame {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100dvh;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--layout-space-4);
+  padding: var(--layout-space-4) var(--layout-space-5);
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  padding: var(--layout-space-6) var(--layout-space-5) var(--layout-space-7);
+}
+
+.panel {
+  inline-size: 100%;
+  max-inline-size: var(--layout-form-max);
+}
+
+@media (min-width: 48rem) {
+  .main {
+    align-items: center;
+    padding-block-end: 12vh;
+  }
+}

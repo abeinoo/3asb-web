@@ -1,0 +1,103 @@
+@import "@3asb/tokens/tokens.css";
+@import "./fonts.css";
+@import "./layout.css";
+
+/*
+ * Base styles. Colour, type and motion values come only from the DRAFT brand
+ * tokens (@3asb/tokens). Logical properties only (CLAUDE.md, architecture §7).
+ */
+:root {
+  color-scheme: light dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--3asb-font-brand);
+  font-size: 100%;
+  color: var(--3asb-role-text);
+  background: var(--3asb-role-background);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-block-size: 100dvh;
+  font-size: var(--3asb-type-body-font-size);
+  font-weight: var(--3asb-type-body-font-weight);
+  line-height: var(--3asb-type-body-line-height);
+  letter-spacing: var(--3asb-type-body-letter-spacing);
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: var(--3asb-type-h2-font-size);
+  font-weight: var(--3asb-type-h2-font-weight);
+  line-height: var(--3asb-type-h2-line-height);
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: var(--3asb-type-h3-font-size);
+  font-weight: var(--3asb-type-h3-font-weight);
+  line-height: var(--3asb-type-h3-line-height);
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+  max-inline-size: 65ch;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: var(--layout-focus-width) solid var(--3asb-role-text);
+  outline-offset: 2px;
+}
+
+/* Main regions receive focus after navigation; the outline would only be noise. */
+main:focus {
+  outline: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Figures (amounts, dates, codes): IBM Plex Sans Arabic for tabular digits (typography.md). */
+.figures {
+  font-family: var(--3asb-font-figures);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+  }
+}

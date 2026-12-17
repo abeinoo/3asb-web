@@ -1,0 +1,15 @@
+.skip {
+  position: absolute;
+  inset-block-start: var(--layout-space-2);
+  inset-inline-start: var(--layout-space-2);
+  z-index: 10;
+  padding: var(--layout-space-2) var(--layout-space-4);
+  background: var(--3asb-role-text);
+  color: var(--3asb-role-background);
+  border-radius: var(--layout-radius-control);
+  transform: translateY(-200%);
+}
+
+.skip:focus-visible {
+  transform: none;
+}

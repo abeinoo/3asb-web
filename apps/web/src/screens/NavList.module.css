@@ -1,0 +1,45 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-1);
+  margin-block-start: var(--layout-space-4);
+}
+
+.groupLabel {
+  padding-inline: var(--layout-space-3);
+  color: var(--3asb-role-text-secondary);
+  font-size: var(--3asb-type-label-font-size);
+  font-weight: var(--3asb-type-label-font-weight);
+  line-height: var(--3asb-type-label-line-height);
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--layout-control-height);
+  padding-inline: var(--layout-space-3);
+  border-inline-start: 3px solid transparent;
+  /* Round only the corners away from the indicator bar, in either direction. */
+  border-start-end-radius: var(--layout-radius-control);
+  border-end-end-radius: var(--layout-radius-control);
+  color: var(--3asb-role-text);
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.link[aria-current="page"] {
+  border-inline-start-color: var(--3asb-role-signature);
+  font-weight: var(--3asb-font-weight-semibold);
+}

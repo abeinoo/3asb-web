@@ -1,0 +1,64 @@
+{
+  "$note": "Fonts copied byte for byte from github.com/google/fonts at the commits below (the source typography.md cites). Only the Readex file was renamed (brackets and comma removed from the URL). Do not modify, subset or convert without checking the OFL Reserved Font Name terms. Verified by apps/web/src/fonts/fonts.test.ts.",
+  "families": {
+    "readex-pro": {
+      "repository": "https://github.com/google/fonts",
+      "commit": "edd5662b010dc0319ce8e9b02970fed8d85cd129",
+      "license": "SIL Open Font License 1.1 (OFL.txt)",
+      "files": {
+        "METADATA.pb": {
+          "upstream": "ofl/readexpro/METADATA.pb",
+          "bytes": 1058,
+          "sha256": "883b9a3aeaf858b32f6d82e90f90214fb23f68e14f3f7bf72e58c2e4267a805c"
+        },
+        "OFL.txt": {
+          "upstream": "ofl/readexpro/OFL.txt",
+          "bytes": 4444,
+          "sha256": "b41267a3903a45955f77b44596e080480c577fb7221df59672d0bc8cd8cd4b6f"
+        },
+        "ReadexPro-Variable.ttf": {
+          "upstream": "ofl/readexpro/ReadexPro[HEXP,wght].ttf",
+          "bytes": 278544,
+          "sha256": "268bba7e1e8f3b14d798b3fb0e40ebaa3fc39308c9ac0020e2faf6df181cc30e"
+        },
+        "upstream_info.md": {
+          "upstream": "ofl/readexpro/upstream_info.md",
+          "bytes": 1962,
+          "sha256": "00278fc7aaf9236e0eeae41a51af0c60fa68cd4077b044069a8a598f3bbb4ea6"
+        }
+      }
+    },
+    "ibm-plex-sans-arabic": {
+      "repository": "https://github.com/google/fonts",
+      "commit": "702964cf46bd1bf33d0745d24bbaac33edf8b8af",
+      "license": "SIL Open Font License 1.1 (OFL.txt)",
+      "files": {
+        "IBMPlexSansArabic-Regular.ttf": {
+          "upstream": "ofl/ibmplexsansarabic/IBMPlexSansArabic-Regular.ttf",
+          "bytes": 235924,
+          "sha256": "6f611412270a132bbac838da9259d4c68569b4175f3b3b8fa3fa36a30b56dab9"
+        },
+        "IBMPlexSansArabic-SemiBold.ttf": {
+          "upstream": "ofl/ibmplexsansarabic/IBMPlexSansArabic-SemiBold.ttf",
+          "bytes": 244616,
+          "sha256": "597bd5502e5997be4414e4c9c88834b30ff3784250c84f20bce2b20e53ebd467"
+        },
+        "METADATA.pb": {
+          "upstream": "ofl/ibmplexsansarabic/METADATA.pb",
+          "bytes": 3704,
+          "sha256": "9c9130e70b6ed0b36ac1f4fd2e7a33c96fbad4d45ed38dfd2ce4d034fb676502"
+        },
+        "OFL.txt": {
+          "upstream": "ofl/ibmplexsansarabic/OFL.txt",
+          "bytes": 4456,
+          "sha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da"
+        },
+        "upstream_info.md": {
+          "upstream": "ofl/ibmplexsansarabic/upstream_info.md",
+          "bytes": 4238,
+          "sha256": "48afa1a03bce1f261c593480cda5e5bfc891bceb5e6f96ba21d441e48912a582"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,177 @@
+import type { QueryClient } from "@tanstack/react-query";
+import {
+  createRootRouteWithContext,
+  createRoute,
+  createRouter,
+  lazyRouteComponent,
+  notFound,
+  Outlet,
+  redirect,
+  useRouterState,
+  type RouterHistory,
+} from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
+import { isUnauthenticated } from "./api/queryClient";
+import { meQueryKey, meQueryOptions } from "./api/session";
+import { findSection } from "./navigation/sections";
+import { AppShell } from "./screens/AppShell";
+import { FullPageError, InlineError } from "./screens/ErrorScreens";
+import { HomeScreen } from "./screens/HomeScreen";
+import { NotFoundScreen } from "./screens/NotFoundScreen";
+import { PageLoading } from "./screens/PageLoading";
+import { SectionScreen } from "./screens/SectionScreen";
+import { SignInScreen } from "./screens/SignInScreen";
+import { parseSignInSearch, safeRedirect } from "./session/redirect";
+
+export interface RouterContext {
+  queryClient: QueryClient;
+}
+
+/** Moves focus to the new page's main region after each client-side navigation (WCAG 2.4.3). */
+function RootLayout() {
+  const href = useRouterState({ select: (state) => state.location.href });
+  // Compare with the previous address rather than counting renders: StrictMode
+  // runs effects twice in development, and the first page load must keep focus.
+  const previous = useRef(href);
+  useEffect(() => {
+    if (previous.current === href) return;
+    previous.current = href;
+    document.getElementById("main")?.focus();
+  }, [href]);
+  return <Outlet />;
+}
+
+const rootRoute = createRootRouteWithContext<RouterContext>()({
+  component: RootLayout,
+  errorComponent: FullPageError,
+  notFoundComponent: NotFoundScreen,
+});
+
+/** Already signed in (a live cookie session): go to the app instead of a public form. */
+async function redirectIfSignedIn({ context }: { context: RouterContext }) {
+  const cached = context.queryClient.getQueryData(meQueryKey);
+  const me = cached ?? (await context.queryClient.fetchQuery({ ...meQueryOptions, retry: false }).catch(() => undefined));
+  if (me) throw redirect({ to: "/", replace: true });
+}
+
+const signInRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/sign-in",
+  validateSearch: parseSignInSearch,
+  beforeLoad: redirectIfSignedIn,
+  component: SignInScreen,
+});
+
+// Onboarding: first-time activation and invite-link registration. Loaded on demand,
+// since most visits are sign-ins.
+const welcomeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/welcome",
+  beforeLoad: redirectIfSignedIn,
+  component: lazyRouteComponent(() => import("./screens/WelcomeScreen"), "WelcomeScreen"),
+});
+
+const activateRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/activate",
+  beforeLoad: redirectIfSignedIn,
+  component: lazyRouteComponent(() => import("./screens/ActivateScreen"), "ActivateScreen"),
+});
+
+const joinRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/join",
+  /** The Rails invite link's own parameter, so a link can open this page directly. */
+  validateSearch: (search: Record<string, unknown>): { registration_token?: string } =>
+    typeof search["registration_token"] === "string" && search["registration_token"] !== ""
+      ? { registration_token: search["registration_token"] }
+      : {},
+  beforeLoad: redirectIfSignedIn,
+  component: lazyRouteComponent(() => import("./screens/JoinScreen"), "JoinScreen"),
+});
+
+/**
+ * UI prototypes for review, in development builds only. import.meta.env.DEV is
+ * false in a production build, so this route and its chunk are left out of it.
+ * They are not connected to Work Pulse (see OtpPrototypeScreen).
+ */
+const prototypeRoutes = import.meta.env.DEV
+  ? [
+      createRoute({
+        getParentRoute: () => rootRoute,
+        path: "/prototype/otp",
+        component: lazyRouteComponent(() => import("./screens/OtpPrototypeScreen"), "OtpPrototypeScreen"),
+      }),
+    ]
+  : [];
+
+/** Everything behind the session. /me is loaded first; a 401 goes to sign-in and comes back after. */
+const appRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: "_app",
+  beforeLoad: async ({ context, location }) => {
+    try {
+      await context.queryClient.ensureQueryData(meQueryOptions);
+    } catch (error) {
+      if (!isUnauthenticated(error)) throw error;
+      const back = safeRedirect(location.href);
+      throw redirect({ to: "/sign-in", search: back && back !== "/" ? { redirect: back } : {}, replace: true });
+    }
+  },
+  component: AppShell,
+  errorComponent: FullPageError,
+  notFoundComponent: NotFoundScreen,
+});
+
+const homeRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/",
+  component: HomeScreen,
+});
+
+const sectionRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "$section",
+  beforeLoad: ({ params }) => {
+    if (!findSection(params.section)) throw notFound();
+  },
+  component: SectionScreen,
+  // Rendered inside the shell, so the navigation stays usable.
+  notFoundComponent: NotFoundScreen,
+});
+
+const routeTree = rootRoute.addChildren([
+  signInRoute,
+  welcomeRoute,
+  activateRoute,
+  joinRoute,
+  ...prototypeRoutes,
+  appRoute.addChildren([homeRoute, sectionRoute]),
+]);
+
+export interface AppRouterOptions {
+  queryClient: QueryClient;
+  /** Browser history by default; tests pass a memory history. */
+  history?: RouterHistory;
+}
+
+export function createAppRouter({ queryClient, history }: AppRouterOptions) {
+  return createRouter({
+    routeTree,
+    context: { queryClient },
+    // Served at /app on the Rails host (FD-03).
+    basepath: "/app",
+    ...(history ? { history } : {}),
+    defaultPendingComponent: PageLoading,
+    defaultErrorComponent: InlineError,
+    scrollRestoration: true,
+  });
+}
+
+export type AppRouter = ReturnType<typeof createAppRouter>;
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: AppRouter;
+  }
+}

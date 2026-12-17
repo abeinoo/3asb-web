@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 8 262 100" role="img" aria-label="3asb">
+<title>3asb</title>
+<path d="M6,16 A18,18 0 0 1 6,52 A24,24 0 0 1 6,100" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M112,44 L112,100" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M164,44 L152,44 A14,14 0 0 0 152,72 A14,14 0 0 1 152,100 L140,100" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M192,16 L192,100" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="84" cy="72" r="28" fill="none" stroke="#FFFFFF" stroke-width="12"/><circle cx="220" cy="72" r="28" fill="none" stroke="#FFFFFF" stroke-width="12"/>
+</svg>

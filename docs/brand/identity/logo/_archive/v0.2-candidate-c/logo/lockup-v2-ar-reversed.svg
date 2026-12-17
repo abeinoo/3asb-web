@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 22 254 116"><title>عصب lockup v2 (RTL, draft)</title><defs><clipPath id="sb"><rect x="0" y="0" width="178" height="140"/></clipPath></defs><g clip-path="url(#sb)">
+<title>عصب</title>
+<path d="M233.4,54 A28,28 0 1 0 212,100" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M212,100 L36,100" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M166,100 L118,100 A16,16 0 0 1 118,68 L150,68 A16,16 0 0 1 166,84 L166,100" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M88,100 L88,78" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M36,100 A20,20 0 0 1 16,80 L16,72" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="58" cy="122" r="8" fill="#FFFFFF"/>
+</g><g transform="translate(166,19) scale(0.875)"><path d="M80.00,24.00 C72.00,12.00 48.00,12.00 46.00,28.00 C45.00,41.00 56.00,46.00 68.00,46.00 C40.00,48.00 22.00,62.00 24.00,82.00 C26.00,106.00 66.00,110.00 98.00,94.00" fill="none" stroke="#FFAD14" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/></g></svg>

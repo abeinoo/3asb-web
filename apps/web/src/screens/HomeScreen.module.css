@@ -1,0 +1,93 @@
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-6);
+  max-inline-size: var(--layout-content-max);
+}
+
+/* A summary card: the one place receipt is allowed (colors.md: never a full-page background). */
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-4);
+  padding: var(--layout-space-5);
+  background: var(--3asb-color-receipt);
+  border-radius: var(--layout-radius-card);
+}
+
+@media (prefers-color-scheme: dark) {
+  /* colors.md has no dark receipt; asphalt-raised is its "cards, panels" surface. */
+  .summary {
+    background: var(--3asb-color-asphalt-raised);
+  }
+}
+
+.facts {
+  display: grid;
+  gap: var(--layout-space-4);
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--3asb-role-text-secondary);
+  font-size: var(--3asb-type-label-font-size);
+  font-weight: var(--3asb-type-label-font-weight);
+  line-height: var(--3asb-type-label-line-height);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+@media (min-width: 48rem) {
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-4);
+}
+
+.muted {
+  color: var(--3asb-role-text-secondary);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-2);
+}
+
+.groupTitle {
+  color: var(--3asb-role-text-secondary);
+  font-size: var(--3asb-type-label-font-size);
+  font-weight: var(--3asb-type-label-font-weight);
+  line-height: var(--3asb-type-label-line-height);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: var(--layout-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  align-items: center;
+  min-block-size: 3.5rem;
+  padding: var(--layout-space-3) var(--layout-space-4);
+  border: var(--layout-border-width) solid var(--3asb-role-divider);
+  border-radius: var(--layout-radius-card);
+  color: var(--3asb-role-text);
+  text-decoration: none;
+}
+
+.card:hover {
+  border-color: var(--3asb-role-text-secondary);
+}

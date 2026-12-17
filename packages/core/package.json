@@ -1,0 +1,17 @@
+{
+  "name": "@3asb/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Business-agnostic TypeScript shared by 3asb web and (later) native: API envelopes and errors, money and date formatting, timezone resolution, UI-only access hints, locale settings. No DOM, no React, no business rules.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@3asb/api": "0.0.0"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json"
+  }
+}

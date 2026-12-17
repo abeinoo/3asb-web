@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3asb — Ideation boards (exploration, not final)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;600;700&family=Alexandria:wght@300;500;700&family=IBM+Plex+Sans+Arabic:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=Reem+Kufi:wght@400;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --gut: 14px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #3a3936; color: #eee; font: 14px/1.45 system-ui, sans-serif; }
+  .page-head { max-width: 1320px; margin: 0 auto; padding: 28px 24px 8px; }
+  .page-head h1 { margin: 0 0 6px; font-size: 22px; }
+  .page-head p { margin: 0; color: #cfcbc4; max-width: 70ch; }
+  .board { max-width: 1320px; margin: 28px auto 56px; padding: 0 24px; }
+  .board-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 10px; }
+  .board-head h2 { margin: 0; font-size: 20px; }
+  .flag { background: #fff3; border: 1px solid #fff6; padding: 3px 10px; border-radius: 99px; font-size: 12px; white-space: nowrap; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gut); }
+  .p { position: relative; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; padding: 18px; }
+  .p .no { position: absolute; bottom: 10px; inset-inline-end: 14px; font-size: 11px; opacity: .55; }
+  .p .lbl { font-size: 11px; opacity: .65; margin-bottom: 6px; }
+  .ar { direction: rtl; }
+  .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; height: 78%; }
+  .sw { border-radius: 6px; padding: 6px; font-size: 10px; display: flex; flex-direction: column; justify-content: flex-end; }
+  .sw b { font-size: 11px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+  .mirror { display: inline-block; transform: scaleX(-1); }
+  .phone { position: absolute; top: 14px; bottom: -40px; left: 50%; width: 46%; transform: translateX(-50%); border-radius: 22px; padding: 14px 12px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+  /* ---------- Concept 1: Khatm ---------- */
+  .c1 { --sa:#FFAD14; --ink:#1C1A17; --paper:#FFFFFF; --rc:#F7F3EA; --gr:#1E7A50; --br:#B9402A; --gp:#6A655E; --sad:#8A5A00; }
+  .c1 .p { background: var(--paper); color: var(--ink); font-family: "Readex Pro", system-ui, sans-serif; }
+  .c1 .seal { width: 118px; height: 118px; border-radius: 50%; border: 5px solid var(--ink); display: grid; place-items: center; position: relative; background: var(--sa); }
+  .c1 .seal::after { content:""; position:absolute; inset:7px; border-radius:50%; border:2px dashed var(--ink); opacity:.5; }
+  .c1 .seal span { font-weight: 700; font-size: 58px; line-height: 1; }
+  .c1 .receipt { background: var(--rc); border-radius: 8px 8px 0 0; padding: 10px 12px 16px; position: relative; font-size: 12px; }
+  .c1 .receipt::after { content:""; position:absolute; left:0; right:0; bottom:-8px; height:8px;
+    background: linear-gradient(-45deg, transparent 6px, var(--rc) 0) 0 0/12px 8px, linear-gradient(45deg, transparent 6px, var(--rc) 0) 0 0/12px 8px; }
+  .c1 .ok { background: #E3F1EA; color: var(--gr); }
+  .c1 .bad { background: #F7E3DF; color: var(--br); }
+  .c1 .hl { background: var(--sa); padding: 0 4px; }
+
+  /* ---------- Concept 2: Lights On ---------- */
+  .c2 { --so:#FFA62B; --as:#1E1D1B; --as1:#2A2926; --em:#FF6A3D; --mi:#3BD39E; --fog:#D9D6CF; --day:#F6F5F2; }
+  .c2 .p { background: var(--as); color: var(--fog); font-family: "Alexandria", system-ui, sans-serif; }
+  .c2 .p.light { background: var(--day); color: var(--as); }
+  .c2 .dot { width: 12px; height: 12px; border-radius: 50%; background: #4a4843; display: inline-block; }
+  .c2 .dot.on { background: var(--so); box-shadow: 0 0 14px 3px rgba(255,166,43,.55); }
+  .c2 .dot.warn { background: var(--em); box-shadow: 0 0 14px 3px rgba(255,106,61,.5); }
+  .c2 .dot.okk { background: var(--mi); }
+  .c2 .node { width: 104px; height: 104px; border-radius: 26px; background: var(--as1); border: 2px solid #3d3b37; display: grid; place-items: center; }
+  .c2 .dotgrid { display: grid; grid-template-columns: repeat(14, 1fr); gap: 10px; }
+  .c2 .card { background: var(--as1); border-radius: 10px; padding: 10px; font-size: 12px; }
+  .c2 .plex { font-family: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, sans-serif; }
+
+  /* ---------- Concept 3: Nuqta ---------- */
+  .c3 { --mg:#FF9E1B; --di:#261D16; --pa:#FFFFFF; --sd:#F3E7D3; --po:#C42D55; --te:#0E7F76; --mi:#E9F2F0; --mgd:#8F4E00; }
+  .c3 .p { background: var(--pa); color: var(--di); font-family: "Tajawal", system-ui, sans-serif; }
+  .c3 .p.sand { background: var(--sd); }
+  .c3 .kufi { font-family: "Reem Kufi", "Tajawal", sans-serif; }
+  .c3 .tile { width: 100%; height: 100%; }
+  .c3 .tiles { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+  .c3 .tiles div { aspect-ratio: 1; }
+  .c3 .q-tl { border-radius: 100% 0 0 0; } .c3 .q-tr { border-radius: 0 100% 0 0; }
+  .c3 .q-br { border-radius: 0 0 100% 0; } .c3 .q-bl { border-radius: 0 0 0 100%; }
+  .c3 .rh { transform: rotate(45deg) scale(.62); border-radius: 3px; }
+  .c3 .half { border-radius: 100px 100px 0 0; }
+</style>
+</head>
+<body>
+
+<header class="page-head">
+  <h1>3asb — ideation boards</h1>
+  <p><strong>Exploration only — not final assets.</strong> Code-drawn sketches for owner review of three concepts in
+  Direction A (Modern &amp; Friendly). Marks shown are typographic placeholders, not logos. The Arabic form
+  <span lang="ar">عصب</span> is the owner-confirmed Arabic spelling (2026-12-15). See
+  <code>brand-ideation.md</code> for rationale, contrast checks and risks.</p>
+</header>
+
+<!-- =================== CONCEPT 1 =================== -->
+<section class="board c1">
+  <div class="board-head"><h2>Concept 1 · Khatm (ختم) — “Everything adds up”</h2><span class="flag">Exploration — not a final asset</span></div>
+  <div class="grid">
+    <div class="p" style="display:grid;place-items:center">
+      <div class="row" style="gap:22px">
+        <div class="seal"><span>3</span></div>
+        <div>
+          <div style="font-weight:700;font-size:44px;letter-spacing:-.02em">3asb</div>
+          <div class="ar" lang="ar" style="font-weight:600;font-size:30px;text-align:start">عصب</div>
+        </div>
+      </div>
+      <span class="no">01 · cover (placeholder mark)</span>
+    </div>
+    <div class="p">
+      <div class="lbl">The bridge: Arabizi “3” mirrored reads as ع</div>
+      <div class="row" style="justify-content:space-around;height:72%;font-weight:700;font-size:72px">
+        <span>3</span><span style="font-size:28px;color:var(--gp)">⇄</span><span class="mirror">3</span><span style="font-size:28px;color:var(--gp)">≈</span><span lang="ar">ع</span>
+      </div>
+      <div style="font-size:11px;color:var(--gp)">One seal glyph, two readings: LTR lockups show 3, RTL lockups show ع.</div>
+      <span class="no">02 · glyph idea</span>
+    </div>
+    <div class="p" style="background:var(--rc)">
+      <div class="lbl">Dashboard · Today’s close</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="receipt" style="background:#fff"><b>Maadi</b><br>Shifts 6/6 · Handovers 3<br><span class="chip ok">✓ Closed</span></div>
+        <div class="receipt" style="background:#fff"><b>Nasr City</b><br>Shifts 5/6 · Handovers 2<br><span class="chip bad">! 1 open</span></div>
+        <div class="receipt" style="background:#fff"><b>Zayed</b><br>Shifts 4/4 · Handovers 2<br><span class="chip ok">✓ Closed</span></div>
+        <div class="receipt" style="background:#fff;outline:3px solid var(--sa)"><b>Heliopolis</b><br>Needs you now<br><span class="chip" style="background:var(--sa)">Review →</span></div>
+      </div>
+      <span class="no">03 · SaaS dashboard</span>
+    </div>
+    <div class="p" style="background:var(--ink);color:#fff;display:flex;flex-direction:column;justify-content:center;gap:8px">
+      <div style="font-weight:700;font-size:40px;line-height:1.05">Everything <span style="background:var(--sa);color:var(--ink);padding:0 6px">adds up.</span></div>
+      <div class="ar" lang="ar" style="font-weight:700;font-size:36px">كله محسوب.</div>
+      <span class="no">04 · essence</span>
+    </div>
+    <div class="p">
+      <div class="swatches">
+        <div class="sw" style="background:var(--sa)"><b>Saffron</b>#FFAD14<br>ink 9.3:1</div>
+        <div class="sw" style="background:var(--ink);color:#fff"><b>Ink</b>#1C1A17</div>
+        <div class="sw" style="background:var(--rc)"><b>Receipt</b>#F7F3EA</div>
+        <div class="sw" style="background:#fff;border:1px solid #ddd"><b>Paper</b>#FFFFFF</div>
+        <div class="sw" style="background:var(--gr);color:#fff"><b>Ledger Green</b>#1E7A50 · 5.3:1</div>
+        <div class="sw" style="background:var(--br);color:#fff"><b>Brick</b>#B9402A · 5.5:1</div>
+        <div class="sw" style="background:var(--gp);color:#fff"><b>Graphite</b>#6A655E · 5.8:1</div>
+        <div class="sw" style="background:var(--sad);color:#fff"><b>Saffron Deep</b>#8A5A00 · 5.9:1</div>
+      </div>
+      <span class="no">05 · colour (candidates)</span>
+    </div>
+    <div class="p">
+      <div class="lbl">Readex Pro (candidate) · Arabic + Latin, one family</div>
+      <div style="font-weight:700;font-size:34px;line-height:1.1">Close the day</div>
+      <div class="ar" lang="ar" style="font-weight:700;font-size:32px;line-height:1.3">قفّل اليوم</div>
+      <div style="font-size:13px;margin-top:6px;font-variant-numeric:tabular-nums">2,450.00 SAR · <span lang="ar">٢٬٤٥٠٫٠٠ ج.م</span></div>
+      <span class="no">06 · typography</span>
+    </div>
+    <div class="p" style="background:var(--rc)">
+      <div class="phone" style="background:#fff;border:2px solid var(--ink)">
+        <div style="font-size:11px;color:var(--gp)">Punch in</div>
+        <div style="display:grid;place-items:center;margin:12px 0"><div class="seal" style="width:84px;height:84px"><span style="font-size:30px">✓</span></div></div>
+        <div style="text-align:center;font-weight:600">You’re in. 09:02</div>
+        <div class="ar" lang="ar" style="text-align:center;font-size:13px">وصلت. فرع المعادي</div>
+      </div>
+      <span class="no">07 · mobile app</span>
+    </div>
+    <div class="p" style="background:linear-gradient(135deg,#6b5435,#2b241c);color:#fff">
+      <div class="lbl" style="opacity:.85">Image direction</div>
+      <div style="font-weight:600;font-size:18px;max-width:30ch">Counter-level, warm natural light: hands passing the cash bag at 02:00 close.</div>
+      <div style="position:absolute;bottom:18px;inset-inline-start:18px" class="seal"><span style="font-size:24px;color:var(--ink)">✓</span></div>
+      <span class="no">08 · photography (placeholder)</span>
+    </div>
+    <div class="p">
+      <div class="lbl">System detail · status stamps, icons, receipt edge</div>
+      <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:14px">
+        <span class="chip ok">✓ Accepted</span><span class="chip bad">! Short 50</span>
+        <span class="chip" style="background:var(--sa)">Needs you</span><span class="chip" style="background:#eee">Draft</span>
+        <span class="chip ok" lang="ar">✓ تم الاستلام</span>
+      </div>
+      <div class="receipt"><span class="hl">Handover accepted</span> · Ahmed → Mona · 18:00</div>
+      <span class="no">09 · system</span>
+    </div>
+  </div>
+</section>
+
+<!-- =================== CONCEPT 2 =================== -->
+<section class="board c2">
+  <div class="board-head"><h2>Concept 2 · Lights On — “Every branch, in sight”</h2><span class="flag">Exploration — not a final asset</span></div>
+  <div class="grid">
+    <div class="p" style="display:grid;place-items:center">
+      <div class="row" style="gap:22px">
+        <div class="node"><span class="dot on" style="width:26px;height:26px"></span></div>
+        <div>
+          <div style="font-weight:700;font-size:44px;color:#fff">3asb</div>
+          <div class="ar" lang="ar" style="font-weight:500;font-size:28px;text-align:start">عصب</div>
+        </div>
+      </div>
+      <span class="no">01 · cover (placeholder mark)</span>
+    </div>
+    <div class="p">
+      <div class="lbl">Three branches, one stroke: reads 3 → and ع ←</div>
+      <svg viewBox="0 0 300 140" style="width:100%;height:72%">
+        <path d="M70 25 C150 20 150 65 100 70 C155 72 160 118 70 115" fill="none" stroke="#FFA62B" stroke-width="7" stroke-linecap="round"/>
+        <circle cx="70" cy="25" r="9" fill="#FFA62B"/><circle cx="100" cy="70" r="9" fill="#FFA62B"/><circle cx="70" cy="115" r="9" fill="#FFA62B"/>
+        <g transform="translate(300,0) scale(-1,1)" opacity=".35">
+          <path d="M70 25 C150 20 150 65 100 70 C155 72 160 118 70 115" fill="none" stroke="#D9D6CF" stroke-width="7" stroke-linecap="round"/>
+        </g>
+      </svg>
+      <div style="font-size:11px">Solid: LTR “3”. Ghost: the mirrored RTL reading, toward ع.</div>
+      <span class="no">02 · glyph idea</span>
+    </div>
+    <div class="p">
+      <div class="lbl">Dashboard · Tonight</div>
+      <div class="row" style="gap:14px;margin-bottom:12px;font-size:12px">
+        <span><span class="dot on"></span> Maadi</span><span><span class="dot on"></span> Zayed</span>
+        <span><span class="dot warn"></span> Nasr City</span><span><span class="dot"></span> Heliopolis</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px" class="plex">
+        <div class="card">On shift now<div style="font-size:26px;color:#fff;font-weight:600">23</div></div>
+        <div class="card">Late punches<div style="font-size:26px;color:var(--em);font-weight:600">2</div></div>
+      </div>
+      <span class="no">03 · SaaS dashboard (dark default)</span>
+    </div>
+    <div class="p" style="display:flex;flex-direction:column;justify-content:center;gap:8px">
+      <div class="dotgrid" style="position:absolute;inset:18px;opacity:.6">
+        <span class="dot"></span><span class="dot"></span><span class="dot on"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot on"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+      </div>
+      <div style="font-weight:700;font-size:38px;color:#fff;position:relative">Every branch, in sight.</div>
+      <div class="ar" lang="ar" style="font-weight:700;font-size:32px;position:relative">كل فروعك قدام عينك.</div>
+      <span class="no">04 · essence</span>
+    </div>
+    <div class="p">
+      <div class="swatches">
+        <div class="sw" style="background:var(--so);color:var(--as)"><b>Sodium</b>#FFA62B · 8.6:1</div>
+        <div class="sw" style="background:var(--as);border:1px solid #555"><b>Asphalt</b>#1E1D1B</div>
+        <div class="sw" style="background:var(--as1);border:1px solid #555"><b>Asphalt +1</b>#2A2926</div>
+        <div class="sw" style="background:var(--fog);color:var(--as)"><b>Fog</b>#D9D6CF · 11.6:1</div>
+        <div class="sw" style="background:var(--em);color:var(--as)"><b>Ember</b>#FF6A3D · 5.9:1</div>
+        <div class="sw" style="background:var(--mi);color:var(--as)"><b>Mint</b>#3BD39E · 8.8:1</div>
+        <div class="sw" style="background:var(--day);color:var(--as)"><b>Day</b>#F6F5F2</div>
+        <div class="sw" style="background:#C2410C;color:#fff"><b>Ember Deep</b>#C2410C · 4.75:1</div>
+      </div>
+      <span class="no">05 · colour (candidates)</span>
+    </div>
+    <div class="p">
+      <div class="lbl">Alexandria (display) + IBM Plex Sans / Arabic (UI) — candidates</div>
+      <div style="font-weight:700;font-size:34px;color:#fff">All 6 open</div>
+      <div class="ar" lang="ar" style="font-weight:700;font-size:30px">الستة فروع شغالين</div>
+      <div class="plex" style="font-size:13px;margin-top:6px">Nasr City needs you · <span lang="ar">فرع مدينة نصر محتاجك</span></div>
+      <span class="no">06 · typography</span>
+    </div>
+    <div class="p" style="background:#151412">
+      <div class="phone" style="background:var(--as);border:2px solid #3d3b37">
+        <div style="font-size:11px">Punch in · inside geofence</div>
+        <div style="display:grid;place-items:center;margin:16px 0"><span class="dot on" style="width:64px;height:64px"></span></div>
+        <div style="text-align:center;color:#fff;font-weight:500">Light’s on. 09:02</div>
+        <div class="ar" lang="ar" style="text-align:center;font-size:13px">إنت في الفرع</div>
+      </div>
+      <span class="no">07 · mobile app</span>
+    </div>
+    <div class="p" style="background:linear-gradient(180deg,#22252b 0%,#3b2f22 70%,#FFA62B33 100%)">
+      <div class="lbl">Image direction</div>
+      <div style="font-weight:500;font-size:18px;color:#fff;max-width:28ch">Shopfronts at dusk, warm interiors lit, quiet street. People seen through glass.</div>
+      <div class="row" style="position:absolute;bottom:22px;inset-inline-start:18px;gap:18px"><span class="dot on"></span><span class="dot on"></span><span class="dot"></span><span class="dot on"></span></div>
+      <span class="no">08 · photography (placeholder)</span>
+    </div>
+    <div class="p light">
+      <div class="lbl">System detail · light mode · status lights</div>
+      <div class="row" style="flex-wrap:wrap;gap:8px">
+        <span class="chip" style="background:#fff;border:1px solid #ddd"><span class="dot on" style="width:8px;height:8px"></span> Live</span>
+        <span class="chip" style="background:#fff;border:1px solid #ddd;color:#C2410C"><span class="dot warn" style="width:8px;height:8px"></span> Needs you</span>
+        <span class="chip" style="background:#fff;border:1px solid #ddd"><span class="dot okk" style="width:8px;height:8px"></span> All good</span>
+        <span class="chip" style="background:#fff;border:1px solid #ddd" lang="ar"><span class="dot on" style="width:8px;height:8px"></span> شغال</span>
+      </div>
+      <span class="no">09 · system</span>
+    </div>
+  </div>
+</section>
+
+<!-- =================== CONCEPT 3 =================== -->
+<section class="board c3">
+  <div class="board-head"><h2>Concept 3 · Nuqta (نقطة) — “Every shift fits”</h2><span class="flag">Exploration — not a final asset</span></div>
+  <div class="grid">
+    <div class="p sand" style="display:grid;place-items:center">
+      <div class="row" style="gap:22px">
+        <div style="display:grid;grid-template-columns:repeat(2,38px);gap:6px">
+          <div style="background:var(--mg)" class="q-tl" ></div><div style="background:var(--di);height:38px" class="rh"></div>
+          <div style="background:var(--te);height:38px" class="half"></div><div style="background:var(--po);height:38px" class="q-br"></div>
+        </div>
+        <div>
+          <div class="kufi" style="font-weight:700;font-size:46px">3asb</div>
+          <div class="kufi ar" lang="ar" style="font-weight:700;font-size:32px;text-align:start">عصب</div>
+        </div>
+      </div>
+      <span class="no">01 · cover (placeholder mark)</span>
+    </div>
+    <div class="p">
+      <div class="lbl">Grid: the rhombus nuqta sets every proportion</div>
+      <svg viewBox="0 0 300 140" style="width:100%;height:75%">
+        <g stroke="#e6dccb" stroke-width="1">
+          <path d="M0 35H300M0 70H300M0 105H300M75 0V140M150 0V140M225 0V140"/>
+        </g>
+        <g fill="#261D16">
+          <rect x="60" y="20" width="22" height="22" transform="rotate(45 71 31)"/>
+          <rect x="90" y="59" width="22" height="22" transform="rotate(45 101 70)"/>
+          <rect x="60" y="98" width="22" height="22" transform="rotate(45 71 109)"/>
+        </g>
+        <path d="M71 31 C130 28 130 68 101 70 C134 72 132 112 71 109" fill="none" stroke="#FF9E1B" stroke-width="9" stroke-linecap="round"/>
+        <text x="215" y="92" font-size="64" font-family="Reem Kufi, Tajawal" fill="#261D16">ع</text>
+      </svg>
+      <span class="no">02 · glyph idea</span>
+    </div>
+    <div class="p">
+      <div class="lbl">Schedule · this week (tiles = shifts)</div>
+      <div class="tiles">
+        <div style="background:var(--mg)" class="q-tl"></div><div style="background:var(--te)"></div><div style="background:var(--mg)" class="half"></div><div style="background:var(--sd)"></div><div style="background:var(--po)" class="q-br"></div><div style="background:var(--te)" class="q-tr"></div><div style="background:var(--sd)"></div>
+        <div style="background:var(--te)"></div><div style="background:var(--sd)"></div><div style="background:var(--mg);outline:3px solid var(--di)"></div><div style="background:var(--te)" class="q-bl"></div><div style="background:var(--mg)"></div><div style="background:var(--sd)"></div><div style="background:var(--po)" class="half"></div>
+      </div>
+      <div style="font-size:12px;margin-top:8px">Thursday is all set. <span style="color:var(--te);font-weight:700">Everyone fits.</span></div>
+      <span class="no">03 · SaaS dashboard</span>
+    </div>
+    <div class="p sand" style="display:flex;flex-direction:column;justify-content:center;gap:8px">
+      <div class="kufi" style="font-weight:700;font-size:40px">Every shift fits.</div>
+      <div class="kufi ar" lang="ar" style="font-weight:700;font-size:34px">كل وردية في مكانها.</div>
+      <span class="no">04 · essence</span>
+    </div>
+    <div class="p">
+      <div class="swatches">
+        <div class="sw" style="background:var(--mg)"><b>Marigold</b>#FF9E1B · ink 8.0:1</div>
+        <div class="sw" style="background:var(--di);color:#fff"><b>Date Ink</b>#261D16</div>
+        <div class="sw" style="background:var(--sd)"><b>Sand</b>#F3E7D3</div>
+        <div class="sw" style="background:#fff;border:1px solid #ddd"><b>Paper</b>#FFFFFF</div>
+        <div class="sw" style="background:var(--po);color:#fff"><b>Pomegranate</b>#C42D55 · 5.45:1</div>
+        <div class="sw" style="background:var(--te);color:#fff"><b>Teal</b>#0E7F76 · 4.9:1</div>
+        <div class="sw" style="background:var(--mi)"><b>Mist</b>#E9F2F0</div>
+        <div class="sw" style="background:var(--mgd);color:#fff"><b>Marigold Deep</b>#8F4E00 · 6.45:1</div>
+      </div>
+      <span class="no">05 · colour (candidates)</span>
+    </div>
+    <div class="p">
+      <div class="lbl">Reem Kufi (display) + Tajawal (UI) — candidates</div>
+      <div class="kufi" style="font-weight:700;font-size:32px">Your week</div>
+      <div class="kufi ar" lang="ar" style="font-weight:700;font-size:30px">أسبوعك</div>
+      <div style="font-size:14px;margin-top:6px">Request approved · <span lang="ar">تمت الموافقة على طلبك</span></div>
+      <span class="no">06 · typography</span>
+    </div>
+    <div class="p sand">
+      <div class="phone" style="background:#fff;border:2px solid var(--di)">
+        <div class="kufi" style="font-weight:700">Your week</div>
+        <div class="tiles" style="grid-template-columns:repeat(4,1fr);margin:10px 0">
+          <div style="background:var(--mg)" class="q-tl"></div><div style="background:var(--te)"></div><div style="background:var(--sd)"></div><div style="background:var(--po)" class="half"></div>
+        </div>
+        <div class="ar" lang="ar" style="font-size:13px">ورديتك الجاية: الخميس ٩ص</div>
+      </div>
+      <span class="no">07 · mobile app</span>
+    </div>
+    <div class="p sand">
+      <div class="lbl">Illustration direction: faceless teams from the shape kit</div>
+      <div class="row" style="gap:18px;align-items:flex-end;height:68%;justify-content:center">
+        <div><div style="width:34px;height:34px;border-radius:50%;background:var(--di);margin:0 auto 4px"></div><div style="width:56px;height:60px;background:var(--mg)" class="half"></div></div>
+        <div><div style="width:34px;height:34px;border-radius:50%;background:var(--di);margin:0 auto 4px"></div><div style="width:56px;height:76px;background:var(--te)" class="half"></div></div>
+        <div><div style="width:34px;height:34px;border-radius:50%;background:var(--di);margin:0 auto 4px"></div><div style="width:56px;height:52px;background:var(--po)" class="half"></div></div>
+      </div>
+      <span class="no">08 · illustration (placeholder)</span>
+    </div>
+    <div class="p">
+      <div class="lbl">System detail · filled geometric icons, tile pattern</div>
+      <div class="tiles" style="grid-template-columns:repeat(10,1fr)">
+        <div style="background:var(--mg)" class="q-tl"></div><div style="background:var(--di)" class="rh"></div><div style="background:var(--te)" class="q-br"></div><div style="background:var(--sd)"></div><div style="background:var(--po)" class="half"></div>
+        <div style="background:var(--mg)" class="q-bl"></div><div style="background:var(--te)"></div><div style="background:var(--di)" class="rh"></div><div style="background:var(--mg)" class="q-tr"></div><div style="background:var(--sd)" class="half"></div>
+      </div>
+      <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap">
+        <span class="chip" style="background:var(--mi);color:#0B6E66">✓ Approved</span>
+        <span class="chip" style="background:#F8E1E8;color:var(--po)">! Conflict</span>
+        <span class="chip" style="background:var(--mg)" lang="ar">اليوم</span>
+      </div>
+      <span class="no">09 · system</span>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>

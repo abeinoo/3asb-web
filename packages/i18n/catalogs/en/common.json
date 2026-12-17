@@ -1,0 +1,17 @@
+{
+  "$meta": {
+    "status": "draft",
+    "note": "English source copy. Draft until reviewed with the product owner."
+  },
+  "errors": {
+    "bad_request": "We couldn't process this request. Check the details and try again.",
+    "unauthenticated": "Your session has ended. Sign in again to continue.",
+    "forbidden": "You don't have permission to do this.",
+    "not_found": "We couldn't find this. It may have been removed, or it isn't available to you.",
+    "conflict": "Someone else changed this. Reload to see the latest version, then try again.",
+    "validation_failed": "Some fields need attention. Check them and try again.",
+    "business_rule_violation": "This can't be done right now. See the details below.",
+    "rate_limited": "Too many attempts. Wait a moment, then try again.",
+    "internal_error": "Something went wrong on our side. Try again. If it keeps happening, share the reference code with support."
+  }
+}

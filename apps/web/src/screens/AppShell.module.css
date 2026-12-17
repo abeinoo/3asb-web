@@ -1,0 +1,168 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100dvh;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--layout-space-3);
+  padding: var(--layout-space-3) var(--layout-space-4);
+  border-block-end: var(--layout-border-width) solid var(--3asb-role-divider);
+}
+
+.headerStart,
+.headerEnd {
+  display: flex;
+  align-items: center;
+  gap: var(--layout-space-3);
+  min-inline-size: 0;
+}
+
+.homeLink {
+  display: inline-flex;
+  border-radius: var(--layout-radius-control);
+}
+
+.account {
+  display: none;
+  align-items: center;
+  gap: var(--layout-space-3);
+  min-inline-size: 0;
+}
+
+.accountName {
+  overflow: hidden;
+  max-inline-size: 16rem;
+  color: var(--3asb-role-text-secondary);
+  font-size: var(--3asb-type-body-sm-font-size);
+  line-height: var(--3asb-type-body-sm-line-height);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-block-size: 0;
+}
+
+.sidebar {
+  display: none;
+  flex: none;
+  inline-size: var(--layout-sidebar-width);
+  padding: var(--layout-space-4) var(--layout-space-3);
+  border-inline-end: var(--layout-border-width) solid var(--3asb-role-divider);
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--layout-space-4);
+  min-inline-size: 0;
+  padding: var(--layout-space-5) var(--layout-space-4) var(--layout-space-7);
+}
+
+@media (min-width: 48rem) {
+  .menuButton {
+    display: none;
+  }
+
+  .account {
+    display: flex;
+  }
+
+  .sidebar {
+    display: block;
+  }
+
+  .main {
+    padding-inline: var(--layout-space-6);
+  }
+}
+
+/* Menu sheet (below 48rem): slides in from the reading-start side (motion.md, "Direction-aware"). */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: color-mix(in srgb, var(--3asb-color-ink) 40%, transparent);
+}
+
+.sheet {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: min(20rem, 85vw);
+  overflow-y: auto;
+  background: var(--3asb-role-background);
+  border-inline-end: var(--layout-border-width) solid var(--3asb-role-divider);
+}
+
+.sheet[data-entering] {
+  animation: sheet-in var(--3asb-motion-duration-slow) var(--3asb-motion-ease-standard);
+}
+
+.sheet[data-exiting] {
+  animation: sheet-in var(--3asb-motion-duration-base) var(--3asb-motion-ease-exit) reverse;
+}
+
+.overlay[data-entering] {
+  animation: fade-in var(--3asb-motion-duration-slow) var(--3asb-motion-ease-standard);
+}
+
+.overlay[data-exiting] {
+  animation: fade-in var(--3asb-motion-duration-base) var(--3asb-motion-ease-exit) reverse;
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+:root[dir="rtl"] .sheet[data-entering],
+:root[dir="rtl"] .sheet[data-exiting] {
+  animation-name: sheet-in-rtl;
+}
+
+@keyframes sheet-in-rtl {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.sheetDialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-4);
+  min-block-size: 100%;
+  padding: var(--layout-space-4);
+  outline: none;
+}
+
+.sheetHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--layout-space-3);
+}
+
+.sheetAccount {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--layout-space-3);
+  margin-block-start: auto;
+  padding-block-start: var(--layout-space-4);
+  border-block-start: var(--layout-border-width) solid var(--3asb-role-divider);
+}

@@ -1,0 +1,25 @@
+{
+  "name": "@3asb/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "3asb React web app (Phase 2: session and app shell). Served at /app. Identity values are DRAFT.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json"
+  },
+  "dependencies": {
+    "@3asb/api": "0.0.0",
+    "@3asb/core": "0.0.0",
+    "@3asb/i18n": "0.0.0",
+    "@3asb/tokens": "0.0.0",
+    "@tanstack/react-query": "5.108.7",
+    "@tanstack/react-router": "1.171.0",
+    "react": "19.3.1",
+    "react-aria-components": "1.23.0",
+    "react-dom": "19.3.1",
+    "react-intl": "12.2.3"
+  }
+}

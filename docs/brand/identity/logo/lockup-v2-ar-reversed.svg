@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 22 261.5 112"><title>عصب lockup v2 (draft)</title><defs><clipPath id="wm-ar-reversed"><rect x="0" y="0" width="172.5" height="140"/></clipPath></defs><g clip-path="url(#wm-ar-reversed)">
+<title>عصب</title>
+<path d="M233.4,54 A28,28 0 1 0 212,100" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M212,100 L36,100" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M166,100 L118,100 A16,16 0 0 1 118,68 L150,68 A16,16 0 0 1 166,84 L166,100" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M88,100 L88,78" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M36,100 A20,20 0 0 1 16,80 L16,72" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="58" cy="122" r="8" fill="#FFFFFF"/>
+</g><g transform="translate(179.10,25.33) scale(0.7777)"><path d="M72.06,20.86 C64.06,8.86 40.06,8.86 36.06,26.86 C33.06,42.86 46.06,52.86 60.06,53.86 C38.06,54.86 16.07,66.86 18.07,86.86 C20.06,108.86 58.06,112.86 96.06,100.86" fill="none" stroke="#FFAD14" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><circle cx="72.06" cy="20.86" r="12.5" fill="#FFAD14"/><circle cx="60.06" cy="53.86" r="12.5" fill="#FFAD14"/><circle cx="96.06" cy="100.86" r="12.5" fill="#FFAD14"/></g></svg>

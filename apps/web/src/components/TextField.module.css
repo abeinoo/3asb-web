@@ -1,0 +1,44 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-2);
+}
+
+.label {
+  font-size: var(--3asb-type-label-font-size);
+  font-weight: var(--3asb-type-label-font-weight);
+  line-height: var(--3asb-type-label-line-height);
+  letter-spacing: var(--3asb-type-label-letter-spacing);
+}
+
+/* Border uses the secondary-text role: above 3:1 against the background in both modes (WCAG 1.4.11). */
+.input {
+  min-block-size: var(--layout-control-height);
+  padding-inline: var(--layout-space-3);
+  border: var(--layout-border-width) solid var(--3asb-role-text-secondary);
+  border-radius: var(--layout-radius-control);
+  background: var(--3asb-role-background);
+  color: var(--3asb-role-text);
+  font: inherit;
+}
+
+/* Values typed in the other script stay readable: the field aligns to the start of its own direction. */
+.input[dir="ltr"] {
+  text-align: start;
+}
+
+.input[data-focused] {
+  outline: var(--layout-focus-width) solid var(--3asb-role-text);
+  outline-offset: 1px;
+}
+
+.input[data-invalid] {
+  border-color: var(--3asb-role-error);
+  border-width: var(--layout-focus-width);
+}
+
+.error {
+  color: var(--3asb-role-error);
+  font-size: var(--3asb-type-body-sm-font-size);
+  line-height: var(--3asb-type-body-sm-line-height);
+}

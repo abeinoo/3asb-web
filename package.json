@@ -1,0 +1,49 @@
+{
+  "name": "3asb-web",
+  "private": true,
+  "description": "3asb web frontend workspace: shared packages (Phase 1) and the React web app (Phase 2).",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.13 <23"
+  },
+  "scripts": {
+    "api:sync": "node tooling/sync-api-client.mjs",
+    "api:check": "node tooling/sync-api-client.mjs --check",
+    "tokens:build": "node tooling/build-tokens.mjs",
+    "tokens:check": "node tooling/build-tokens.mjs --check",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint --max-warnings=0 .",
+    "test": "vitest run",
+    "verify": "npm run api:check && npm run tokens:check && npm run typecheck && npm run lint && npm run test && npm run web:build",
+    "web:build": "npm run build -w apps/web",
+    "e2e": "npm exec -w apps/web -- playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.0",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "eslint": "10.17.0",
+    "eslint-plugin-jsx-a11y": "6.10.2",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "jsdom": "31.3.0",
+    "msw": "3.0.11",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.76.0",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "eslint-plugin-jsx-a11y": {
+      "eslint": "$eslint"
+    }
+  }
+}
