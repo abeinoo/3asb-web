@@ -21,7 +21,7 @@ Facts about Work Pulse cite the file they come from. Everything else is a recomm
   build its own.
 - **React Web must be served from the same origin as Rails.** The staff API authenticates with the Devise
   session cookie and a CSRF token, and CORS is deliberately absent (`docs/api/conventions.md` §11). This is the
-  biggest infrastructure constraint (FD-03).
+  biggest infrastructure constraint (FD-03; FD-32 serves the SPA at the origin's root and proxies `/api` to Rails).
 - **Recommended shape:** a small npm-workspaces monorepo in this repository. It holds a Vite + React SPA now,
   shared TypeScript packages (tokens, API client, core helpers, i18n), and a slot for an Expo React Native app.
   The native app is **Blocked** until Q1 is decided and token authentication is enabled and verified (FD-13,
@@ -86,11 +86,13 @@ locale, and feature flags.
 ## 3. Recommended architecture
 
 ```
-                         same origin  (e.g. https://<host>)
+                         same origin  (e.g. https://3asb.com, FD-32)
    ┌────────────────────────────────────────────────────────────────┐
-   │  /app/*   → 3asb web SPA (static files, SPA fallback)            │
-   │  /api/v1  → Rails (Devise cookie + CSRF, Pundit, services)      │
-   │  /*       → existing Rails/Hotwire UI (cash, inventory, …)      │
+   │  /api/*   → Rails (Devise cookie + CSRF, Pundit, services)      │
+   │             proxied first; never caught by the SPA fallback     │
+   │  /*       → 3asb web SPA: static files, else index.html         │
+   │             (page routes: /, /sign-in, /payroll, …)             │
+   │  /app/*   → redirect to /* (legacy URLs from FD-03)             │
    └────────────────────────────────────────────────────────────────┘
                 ▲                                 ▲
    apps/web (Vite + React)                apps/mobile (Expo, later)
@@ -116,9 +118,17 @@ locale, and feature flags.
   brand tokens. No pre-styled kit, so nothing competes with the brand.
 - **Styling: CSS Modules + CSS custom properties** generated from `packages/tokens` (FD-08). Vite supports
   this with zero extra dependencies, and logical properties work natively.
-- **Hosting:** static files at **`/app` on the existing Rails domain**, as the initial deployment (FD-03,
-  Approved). This is not a decision on the final 3asb domain or brand, which is Deferred. In development, Vite
-  proxies `/api` to Rails on `localhost:3000`.
+- **Hosting:** static files at the **root (`/`) of the frontend's origin**, with `/api` on the same origin
+  proxied to Rails (FD-32, Approved; it supersedes FD-03's `/app` base path).
+  - **Page routes** are root paths: `/`, `/sign-in`, `/payroll`, and so on.
+  - **API routes** stay under `/api/...` on Rails, unchanged.
+  - **The hosting layer** (outside this repository) proxies `/api` to Rails, keeping `Host`. It answers any other
+    non-file request with `index.html`, never intercepting `/api`. It caches `/assets/*` long-term and does not
+    cache `index.html`.
+  - **Legacy `/app/...` URLs** need a redirect to the same path at the root. Without one, they show the app's
+    not-found screen.
+  - In development, Vite proxies `/api` to Rails on `localhost:3000`.
+  - This is not a decision on the final 3asb domain or brand, which FD-03 left Deferred.
 - **Browser support:** the same as Rails `allow_browser versions: :modern` (FD-21): Safari 17.2+, Chrome 120+,
   Firefox 121+, Opera 106+ (actionpack 8.1.4.1).
 
@@ -150,7 +160,7 @@ with no pnpm or Nx. Use TypeScript project references and one shared `tsconfig.b
 ├── apps/
 │   ├── web/
 │   │   ├── index.html
-│   │   ├── vite.config.ts       # base "/app/"; dev proxy /api → http://localhost:3000 (keep Host, see §6.4)
+│   │   ├── vite.config.ts       # base "/" (FD-32); dev proxy /api → http://localhost:3000 (keep Host, see §6.4)
 │   │   ├── src/
 │   │   │   ├── main.tsx
 │   │   │   ├── app/             # providers (Query, Intl, Locale/Dir, Session), router, shell, error boundary
@@ -345,7 +355,7 @@ origin (FD-19, Approved).
 ### 6.1 Web: cookie session + CSRF (live today)
 
 ```
-boot         GET  /api/v1/me            200 → signed in (context cached)      401 → /app/sign-in
+boot         GET  /api/v1/me            200 → signed in (context cached)      401 → /sign-in
 sign-in      GET  /api/v1/auth/csrf      → token T0
              POST /api/v1/auth/login     X-CSRF-Token: T0, { login, password } → 200 (legacy payload) + cookie
              GET  /api/v1/auth/csrf      → token T1   (rotated at sign-in; T0 is now refused)
@@ -493,7 +503,7 @@ The owner gates each phase.
 | **2. Session and shell** | Sign-in (CSRF → login → rotate → `/me`), sign-out, cross-tab sync, 401/403 handling, app shell with `ar`/`en` and `rtl`/`ltr`, permission-driven navigation, error view with `request_id`, self-hosted fonts | Playwright auth suite passes against local Rails in both languages; axe clean | **Approved by the owner 2026-12-16** (§10.3) |
 | **3. First vertical slice** | One **standard-contract** domain end to end, for example Organization (branches, departments): list with filter, sort, search and pagination in the URL; detail; create and edit with `422` mapping | E2E + component tests in both directions; `viewport-audit` and `interface-review` run on the slice | **Discovery done 2026-12-16; plan awaiting owner approval** ([`phase-3-organization-plan.md`](phase-3-organization-plan.md)) |
 | **4. Workforce domains** | Employees, shifts, attendance, employee requests, advances, payroll. Read screens first, writes second; payroll and money writes last, with no retries. Cash, inventory and laundry appear only as links to the Rails pages (FD-19) | Each domain: tests for success, 401, 403, 404, 422 | Proposed |
-| **5. Same-origin hosting** | Static deploy at `/app` on the existing Rails host (FD-03), with SPA fallback, cache headers and CSP, plus a staging smoke test | Sign-in and one write work on staging | Proposed. Needs whoever runs deployment |
+| **5. Same-origin hosting** | Static deploy at the origin's root (`/`) with `/api` proxied to Rails (FD-32, superseding FD-03's `/app`), with SPA fallback, a `/app/...` → `/...` redirect, cache headers and CSP, plus a staging smoke test | Sign-in and one write work on staging | Proposed. Needs whoever runs deployment |
 | **6. Mobile** | `apps/mobile` with Expo, reusing `core`, `i18n` and `tokens` | Separate plan | **Blocked** (Q1, FD-13) |
 
 ### 10.1 Phase 1, exactly (Approved 2026-12-16, implemented)
@@ -599,7 +609,7 @@ separate synthetic database (`apps/web/e2e/README.md`); screenshots in `docs/arc
 | # | Question | Decision | Status | Decision log |
 |---|---|---|---|---|
 | Q1 | Is 3asb mobile the existing React Native app? | Investigate first (§11.2); do not assume | **Blocked**: the app could not be found | FD-14 |
-| Q2 | Hosting and domain | `/app` on the existing Rails domain, as the **initial** deployment only. Not a decision on Work Pulse as the final 3asb domain or brand | Approved (initial) · final domain **Deferred** | FD-03 |
+| Q2 | Hosting and domain | `/app` on the existing Rails domain, as the **initial** deployment only. Not a decision on Work Pulse as the final 3asb domain or brand. **Base path superseded by FD-32:** the SPA is served at `/` | Approved (initial) · base path superseded (FD-32) · final domain **Deferred** | FD-03, FD-32 |
 | Q3 | API client delivery | Pinned copy with hash verification in CI | Approved | FD-04 |
 | Q4 | Language preference | Stored locally on the device for now | Approved | FD-16 |
 | Q5 | Numerals and Hijri calendar | Decide with the launch market | Deferred | FD-17 |
@@ -712,7 +722,7 @@ If production shows Rails names, the data cleanup is a separate backend decision
 | Production timezone values (Q11) | Nothing; the fallback covers it | Authorized person: the read-only query above |
 | Spacing, radius, elevation and breakpoint tokens are not in the brand docs | Brand-level spacing; Phase 2 uses provisional values in `apps/web/src/styles/layout.css`, labelled as not brand tokens | Brand identity work (`brand-identity` skill) and owner approval; not invented in code |
 | No git remote for this repository | CI workflow files (Phase 1 runs `npm run verify` locally) | Owner: where 3asb-web will be hosted |
-| `/app` deployment on the Rails host | Phase 5 | Whoever runs Work Pulse deployment (Kamal); a change outside this repository |
+| Root-domain deployment (FD-32): `/api` proxy, SPA fallback, `/app/...` redirect, cache headers | Phase 5 | Whoever runs deployment; a change outside this repository |
 | Final 3asb domain and brand on the web | Later | Trademark and domain checks (Discovery Q3); Deferred |
 | Identity sign-off | Nothing in Phase 1 (tokens stay draft) | Owner, after blind-reading tests |
 | Display numerals (FD-17) | Nothing; Phase 2 uses Latin digits and the Gregorian calendar, marked provisional in `apps/web/src/config/format.ts` | Owner decision |
@@ -723,7 +733,7 @@ If production shows Rails names, the data cleanup is a separate backend decision
 
 | Risk | Mitigation |
 |---|---|
-| Same-origin hosting needs infrastructure work outside this repository | `/app` on the Rails host is approved (FD-03); arrange the deploy change with operations before Phase 5 |
+| Same-origin hosting needs infrastructure work outside this repository | Root-domain hosting is approved (FD-32, superseding FD-03's `/app`); arrange the deploy change with operations before Phase 5 |
 | Contract drift between Work Pulse and the vendored client | Pinned commit + hash check + `tsc`; upgrades are explicit PRs |
 | Duplicate writes on flaky networks (no idempotency in the API) | No automatic write retries; disabled submit while pending; clear "did it save?" states |
 | Legacy endpoints return full lists that may be large | Measure; request pagination where `paginate_if_requested` exists; virtualise long tables |
