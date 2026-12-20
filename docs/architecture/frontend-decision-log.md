@@ -45,7 +45,7 @@ owner on 2026-12-15. Entries covered by that approval are marked "Approved (dire
 | FD-26 | Backend bugs and contract gaps are reported in `docs/backend-bugs/`, never fixed from here | Approved (owner) | 2026-12-16 |
 | FD-27 | Phase 2 scope (session and shell) and its dependencies | Approved (2026-12-16); implemented and accepted (2026-12-16) | 2026-12-16 |
 | FD-28 | Phase 3 scope and plan: Organization vertical slice | **Proposed** (discovery done; awaiting owner approval) | 2026-12-16 |
-| FD-32 | Serve the 3asb frontend from the root domain (`/`, not `/app`) | Approved (owner); supersedes FD-03's base path; implementation in review (PR #1) | 2026-12-20 |
+| FD-32 | Serve the 3asb frontend from the root domain (`/`, not `/app`) | Approved (owner); supersedes FD-03's base path; implemented; merged in PR #1 (`93f6f01`, 2026-12-20) | 2026-12-20 |
 
 ---
 
@@ -793,7 +793,7 @@ screenshots in [`auth-redesign-screens/`](auth-redesign-screens/).
 
 **Status:** Approved (owner). Recorded 2026-12-20, when the owner approved documenting it; the original decision
 record was not found, so no earlier approval date is claimed. Implemented in commit `5796773` (branch
-`feature/root-domain-routing`), in review as PR #1. **Supersedes FD-03 for the frontend base path only.**
+`feature/root-domain-routing`), merged into `main` in PR #1 (merge commit `93f6f01`, 2026-12-20). **Supersedes FD-03 for the frontend base path only.**
 
 **Context:**
 - FD-03 put the SPA at `/app/*` on the same host as Rails, as the initial deployment.
