@@ -12,6 +12,7 @@
     "validation_failed": "Some fields need attention. Check them and try again.",
     "business_rule_violation": "This can't be done right now. See the details below.",
     "rate_limited": "Too many attempts. Wait a moment, then try again.",
-    "internal_error": "Something went wrong on our side. Try again. If it keeps happening, share the reference code with support."
+    "internal_error": "Something went wrong on our side. Try again. If it keeps happening, share the reference code with support.",
+    "service_unavailable": "This service is temporarily unavailable. Wait a moment, then try again."
   }
 }

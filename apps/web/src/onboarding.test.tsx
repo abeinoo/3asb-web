@@ -14,13 +14,13 @@ const bodyOf = (route: string) => backend.bodies.filter((entry) => entry.route =
 describe("New to 3asb", () => {
   it("is reachable from sign-in and offers only what Work Pulse supports", async () => {
     const { app } = renderApp({ path: "/sign-in" });
-    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
     await userEvent.setup().click(screen.getByRole("link", { name: "Get started" }));
     await screen.findByRole("heading", { level: 1, name: "Get started with 3asb" });
     expect(app.router.state.location.pathname).toBe("/welcome");
 
     // Joining comes first: it is how most people start.
-    const links = within(screen.getByRole("list")).getAllByRole("link");
+    const links = within(within(screen.getByRole("main")).getByRole("list")).getAllByRole("link");
     expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["Join an existing business", "/join"],
       ["My business already added me", "/activate"],
@@ -250,7 +250,7 @@ describe("brand panel and languages", () => {
 
   it("pairs the 3 seal with English and the ع seal with Arabic, and mirrors the page", async () => {
     const english = renderApp({ path: "/sign-in", locale: "en" });
-    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
     const aside = screen.getByRole("complementary", { name: "About 3asb" });
     // One logo per view, in the header at the top-start corner; the brand panel holds the artwork and tagline.
     expect(within(screen.getByRole("banner")).getByRole("img", { name: "3asb" }).getAttribute("src")).toBe(enLockup);
@@ -263,23 +263,32 @@ describe("brand panel and languages", () => {
     english.unmount();
 
     renderApp({ path: "/sign-in", locale: "ar" });
-    await screen.findByRole("heading", { level: 1, name: "تسجيل الدخول" });
+    await screen.findByRole("heading", { level: 1, name: "تسجيل الدخول إلى عصب" });
     const arabicAside = screen.getByRole("complementary", { name: "عن عصب" });
     expect(within(screen.getByRole("banner")).getByRole("img", { name: "عصب" }).getAttribute("src")).toBe(arLockup);
     expect(within(arabicAside).queryByRole("img")).toBeNull();
     expect(document.documentElement.getAttribute("dir")).toBe("rtl");
-    // The number row stays left to right in Arabic: a phone number's own geometry.
+    // A phone number stays left to right in Arabic (the first screen), as does an email address.
     expect(screen.getByRole("textbox", { name: /^رقم الجوال/ }).getAttribute("dir")).toBe("ltr");
     expect(screen.getByRole("combobox", { name: "رمز الدولة" })).toBeTruthy();
+    await userEvent.setup().click(screen.getByRole("button", { name: "المتابعة بالبريد الإلكتروني" }));
+    expect((await screen.findByRole("textbox", { name: /^البريد الإلكتروني/ })).getAttribute("dir")).toBe("ltr");
   });
 
   it("keeps what was typed when the language changes", async () => {
     renderApp({ path: "/sign-in", locale: "en" });
-    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
     const user = userEvent.setup();
     await user.type(screen.getByRole("textbox", { name: /^Mobile number/ }), "010 1234 5678");
     await user.click(screen.getByRole("button", { name: /Change language to/ }));
-    await screen.findByRole("heading", { level: 1, name: "تسجيل الدخول" });
+    await screen.findByRole("heading", { level: 1, name: "تسجيل الدخول إلى عصب" });
     expect((screen.getByRole("textbox", { name: /^رقم الجوال/ }) as HTMLInputElement).value).toBe("010 1234 5678");
+
+    // And on the email step, an address survives the switch back.
+    await user.click(screen.getByRole("button", { name: "المتابعة بالبريد الإلكتروني" }));
+    await user.type(await screen.findByRole("textbox", { name: /^البريد الإلكتروني/ }), "someone@example.test");
+    await user.click(screen.getByRole("button", { name: /غيّر اللغة إلى/ }));
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
+    expect((screen.getByRole("textbox", { name: /^Email/ }) as HTMLInputElement).value).toBe("someone@example.test");
   });
 });

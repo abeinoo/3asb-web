@@ -59,7 +59,7 @@ test.describe("sign-in by mobile number against Work Pulse", () => {
     page.on("request", (request) => {
       if (request.url().endsWith("/api/v1/auth/login")) logins.push((request.postDataJSON() as { login: string }).login);
     });
-    await page.getByRole("textbox", { name: COPY.en.phone }).fill("010 1234 0013");
+    await page.getByRole("textbox", { name: COPY.en.phone }).fill("010 1234 0013"); // the first screen
     await page.getByRole("button", { name: COPY.en.continue, exact: true }).click();
     await page.getByLabel(COPY.en.password, { exact: true }).fill(credentials("auth-en").password);
     await page.getByRole("button", { name: COPY.en.submit, exact: true }).click();
@@ -126,7 +126,16 @@ for (const locale of LOCALES) {
           await page.goto("/sign-in");
           await expect(page.getByRole("heading", { level: 1, name: copy.signIn })).toBeVisible();
           await settle(page);
-          await shot("1-sign-in-phone");
+          await expect(page.getByRole("textbox", { name: copy.phone })).toBeVisible();
+          await shot("1-sign-in-mobile");
+
+          await page.getByRole("button", { name: copy.emailSubmit }).click();
+          await expect(page.getByRole("textbox", { name: copy.email })).toBeVisible();
+          await settle(page);
+          await shot("1b-sign-in-email");
+
+          await page.goBack();
+          await expect(page.getByRole("textbox", { name: copy.phone })).toBeVisible();
 
           await page.getByRole("textbox", { name: copy.phone }).fill("010 1234 5678");
           await page.getByRole("button", { name: copy.continue, exact: true }).click();

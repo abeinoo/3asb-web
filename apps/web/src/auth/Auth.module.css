@@ -125,6 +125,54 @@
   transform: rotate(45deg);
 }
 
+/*
+ * What the product covers: three items under the tagline, wide screens only (the
+ * mobile header stays short so the form comes first). Icon tiles are Paper on Sand.
+ */
+.features {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feature {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--layout-space-2);
+  padding-inline: var(--layout-space-3);
+  font-size: var(--3asb-type-body-sm-font-size);
+  font-weight: var(--3asb-font-weight-semibold);
+  line-height: var(--3asb-type-body-sm-line-height);
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* A narrow measure, so every label breaks the same way ("Attendance / & Shifts") at any panel width. */
+.featureLabel {
+  max-inline-size: 6.5em;
+}
+
+/* A hairline between items: Date Ink faded into the panel, decorative only. */
+.feature + .feature {
+  border-inline-start: var(--layout-border-width) solid color-mix(in srgb, var(--nuqta-ink) 14%, transparent);
+}
+
+.featureTile {
+  display: grid;
+  place-items: center;
+  inline-size: var(--layout-control-height);
+  block-size: var(--layout-control-height);
+  border-radius: var(--layout-radius-card);
+  background: var(--3asb-candidate-nuqta-paper);
+}
+
+/* Marigold quarter-circles at the form side's start corners: decoration for wide screens. */
+.cornerArc {
+  display: none;
+}
+
 /* --- Nuqta tiles --- */
 
 .mosaic {
@@ -266,6 +314,79 @@
   .taglineTotal {
     color: var(--3asb-candidate-nuqta-teal);
   }
+
+  .features {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* Two soft circles behind the artwork: Sand lifted toward Paper, so they stay quiet. */
+  .brand {
+    overflow: hidden;
+  }
+
+  .brand::before,
+  .brand::after {
+    content: "";
+    position: absolute;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--3asb-candidate-nuqta-sand) 45%, var(--3asb-candidate-nuqta-paper));
+    pointer-events: none;
+  }
+
+  .brand::before {
+    inset-block-start: -18rem;
+    inset-inline-start: -14rem;
+    inline-size: 36rem;
+    block-size: 36rem;
+  }
+
+  .brand::after {
+    inset-block-end: -12rem;
+    inset-inline-end: -10rem;
+    inline-size: 24rem;
+    block-size: 24rem;
+  }
+
+  .brandInner {
+    position: relative;
+    z-index: 1;
+  }
+
+  .panel > h1 {
+    font-size: var(--3asb-type-h1-font-size);
+    font-weight: var(--3asb-type-h1-font-weight);
+    line-height: var(--3asb-type-h1-line-height);
+    letter-spacing: var(--3asb-type-h1-letter-spacing);
+  }
+}
+
+/* Corner arcs only where the form column leaves room for them beside the logo. */
+@media (min-width: 80rem) {
+  .formSide {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cornerArc {
+    position: absolute;
+    inset-inline-start: 0;
+    display: block;
+    inline-size: 6rem;
+    block-size: 6rem;
+    background: var(--3asb-candidate-nuqta-marigold);
+    pointer-events: none;
+  }
+
+  .cornerArc[data-corner="start"] {
+    inset-block-start: 0;
+    border-end-end-radius: 100%;
+  }
+
+  .cornerArc[data-corner="end"] {
+    inset-block-end: 0;
+    border-start-end-radius: 100%;
+  }
 }
 
 /* Short desktop windows: the panel keeps its balance without scrolling. */
@@ -284,7 +405,57 @@
   }
 }
 
+@media (min-width: 64rem) and (max-height: 38rem) {
+  .features {
+    display: none;
+  }
+}
+
 /* --- Content --- */
+
+/* "Business Operations Platform": a Sand label above the heading. */
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--layout-space-2);
+  padding: var(--layout-space-1) var(--layout-space-3);
+  border-radius: var(--layout-radius-control);
+  background: var(--3asb-candidate-nuqta-sand);
+  font-size: var(--3asb-type-body-sm-font-size);
+  font-weight: var(--3asb-font-weight-semibold);
+  line-height: var(--3asb-type-body-sm-line-height);
+}
+
+/* An icon pinned to the button's inline end; the label stays centred. */
+.buttonEnd {
+  position: absolute;
+  inset-inline-end: var(--layout-space-4);
+  display: inline-flex;
+}
+
+/* "or" between the two ways in: a hairline on each side. */
+.or {
+  display: flex;
+  align-items: center;
+  gap: var(--layout-space-4);
+  max-inline-size: none;
+  color: var(--3asb-role-text-secondary);
+  font-size: var(--3asb-type-body-sm-font-size);
+  line-height: var(--3asb-type-body-sm-line-height);
+}
+
+/* Sand alone barely shows on Paper, so the hairline is Date Ink faded into Paper (decorative only). */
+.or::before,
+.or::after {
+  content: "";
+  flex: 1;
+  border-block-start: var(--layout-border-width) solid color-mix(in srgb, var(--nuqta-ink) 14%, transparent);
+}
+
+.newHere {
+  margin-block-start: var(--layout-space-3);
+}
 
 .muted {
   color: var(--3asb-role-text-secondary);
@@ -363,6 +534,12 @@
   color: var(--3asb-role-text-secondary);
   font-size: var(--3asb-type-body-sm-font-size);
   line-height: var(--3asb-type-body-sm-line-height);
+}
+
+.hintWithIcon {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--layout-space-2);
 }
 
 .error {
@@ -848,4 +1025,60 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--layout-space-1) var(--layout-space-4);
+}
+
+/* --- Continue with Google --- */
+
+.google {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-3);
+}
+
+/* Busy: presses are ignored (GoogleSignIn), and the button stays focusable. */
+.google [data-busy] {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+/* --- Email sign-in: code step and account outcomes --- */
+
+/* "What would you like to do?" above the outcome's option cards: body size, a step below the lead. */
+.optionsHeading {
+  margin-block-start: var(--layout-space-2);
+  font-size: inherit;
+  font-weight: var(--3asb-font-weight-semibold);
+  line-height: inherit;
+}
+
+/* A link that does a button's job (it navigates): the Button styles, plus a native focus ring. */
+.linkButton {
+  text-decoration: none;
+}
+
+.linkButton:focus-visible {
+  outline: var(--layout-focus-width) solid var(--3asb-role-text);
+  outline-offset: 2px;
+}
+
+/* Timers under the code: expiry and resend, one line each, wrapping in long translations. */
+.codeMeta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-1);
+}
+
+/* Quiet text links below everything else ("Use mobile number instead", "Sign in with an email code"). */
+.fallback {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--layout-space-2) var(--layout-space-5);
+}
+
+/* The first screen's secondary ways to sign in, stacked: email, then Google. */
+.alternatives {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-3);
 }

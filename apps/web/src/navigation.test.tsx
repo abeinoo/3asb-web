@@ -67,6 +67,28 @@ describe("permission-driven navigation", () => {
     expect(screen.getAllByRole("navigation", { name: "Main" }).length).toBeGreaterThan(0);
   });
 
+  it("offers no Account & security page: not in the header, not in the mobile menu, not at /account", async () => {
+    backend.signedIn = true;
+    const { app } = renderApp({ path: "/" });
+    await screen.findByRole("heading", { level: 1, name: "Welcome, Mona" });
+    const banner = screen.getByRole("banner");
+    expect(within(banner).queryByRole("link", { name: /account/i })).toBeNull();
+    expect(within(banner).getByRole("button", { name: "Sign out" })).toBeTruthy(); // sign-out stays
+    expect(within(banner).getAllByText("Mona Test", { exact: false }).length).toBeGreaterThan(0); // the name stays
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Menu" }));
+    const dialog = await screen.findByRole("dialog", { name: "Main" });
+    expect(within(dialog).queryByRole("link", { name: /account/i })).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Sign out" })).toBeTruthy();
+    await user.keyboard("{Escape}");
+
+    // The old address is just an unknown section now, not a page.
+    await app.router.navigate({ to: "/$section", params: { section: "account" } });
+    expect(screen.queryByRole("heading", { level: 1, name: /Account/ })).toBeNull();
+    expect(backend.log.some((entry) => entry.includes("external_identities"))).toBe(false);
+  });
+
   it("the mobile menu is a labelled dialog that closes when a link is followed", async () => {
     backend.signedIn = true;
     renderApp({ path: "/" });

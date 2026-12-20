@@ -75,6 +75,48 @@ describe("normalizeEnvelope: errors", () => {
     expect(error.status).toBe(422);
   });
 
+  it("keeps an account outcome's next steps, dropping malformed entries", () => {
+    const body = {
+      success: false,
+      error: {
+        code: "business_rule_violation",
+        message: "m",
+        details: [
+          {
+            code: "auth.no_account",
+            next_steps: [
+              { action: "join_workspace", available: true, requires: "registration_link" },
+              { action: "create_workspace", available: false },
+              { available: true },
+              "nonsense",
+            ],
+          },
+        ],
+      },
+      request_id: "r",
+      message: "m",
+      errors: [],
+    };
+    const result = normalizeEnvelope(response(422), body);
+    if (result.ok) throw new Error("expected a failure");
+    expect(result.error.details).toEqual([
+      {
+        code: "auth.no_account",
+        nextSteps: [
+          { action: "join_workspace", available: true, requires: "registration_link" },
+          { action: "create_workspace", available: false },
+        ],
+      },
+    ]);
+  });
+
+  it("leaves nextSteps out when the detail has none", () => {
+    const body = { success: false, error: { code: "business_rule_violation", message: "m", details: [{ code: "otp.invalid" }] }, request_id: "r", message: "m", errors: [] };
+    const result = normalizeEnvelope(response(422), body);
+    if (result.ok) throw new Error("expected a failure");
+    expect(result.error.details).toEqual([{ code: "otp.invalid" }]);
+  });
+
   it.each(API_ERROR_CODES)("keeps every standard code as-is: %s", (code) => {
     const body = { success: false, error: { code, message: "m", details: [] }, request_id: "r", message: "m", errors: [] };
     const result = normalizeEnvelope(response(400), body);
@@ -143,7 +185,7 @@ describe("codeForStatus", () => {
     [422, "validation_failed"],
     [429, "rate_limited"],
     [500, "internal_error"],
-    [503, "internal_error"],
+    [503, "service_unavailable"],
     [405, "bad_request"],
   ] as const)("%i → %s", (status, code) => {
     expect(codeForStatus(status)).toBe(code);

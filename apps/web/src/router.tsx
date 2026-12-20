@@ -27,17 +27,21 @@ export interface RouterContext {
   queryClient: QueryClient;
 }
 
-/** Moves focus to the new page's main region after each client-side navigation (WCAG 2.4.3). */
+/**
+ * Moves focus to the new page's main region after each client-side navigation to
+ * another page (WCAG 2.4.3). A change of search only (such as sign-in's ?step=)
+ * stays on the same page, whose own focus handling moves focus to the new step.
+ */
 function RootLayout() {
-  const href = useRouterState({ select: (state) => state.location.href });
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   // Compare with the previous address rather than counting renders: StrictMode
   // runs effects twice in development, and the first page load must keep focus.
-  const previous = useRef(href);
+  const previous = useRef(pathname);
   useEffect(() => {
-    if (previous.current === href) return;
-    previous.current = href;
+    if (previous.current === pathname) return;
+    previous.current = pathname;
     document.getElementById("main")?.focus();
-  }, [href]);
+  }, [pathname]);
   return <Outlet />;
 }
 
@@ -47,8 +51,13 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
   notFoundComponent: NotFoundScreen,
 });
 
-/** Already signed in (a live cookie session): go to the app instead of a public form. */
-async function redirectIfSignedIn({ context }: { context: RouterContext }) {
+/**
+ * Already signed in (a live cookie session): go to the app instead of a public form.
+ * Checked on arrival only: a change of search on the same page (sign-in's ?step=)
+ * is not a new visit and asks the API nothing.
+ */
+async function redirectIfSignedIn({ context, cause }: { context: RouterContext; cause: "preload" | "enter" | "stay" }) {
+  if (cause === "stay") return;
   const cached = context.queryClient.getQueryData(meQueryKey);
   const me = cached ?? (await context.queryClient.fetchQuery({ ...meQueryOptions, retry: false }).catch(() => undefined));
   if (me) throw redirect({ to: "/", replace: true });
@@ -128,6 +137,7 @@ const homeRoute = createRoute({
   path: "/",
   component: HomeScreen,
 });
+
 
 const sectionRoute = createRoute({
   getParentRoute: () => appRoute,

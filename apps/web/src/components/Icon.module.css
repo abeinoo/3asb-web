@@ -5,6 +5,16 @@
   block-size: 1.5rem;
 }
 
+/* 20px for dense UI and inline with body text (icons.md: drawn at 16, 20 and 24). */
+.icon[data-size="sm"] {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.icon[data-mirror]:dir(rtl) {
+  transform: scaleX(-1);
+}
+
 .icon :global(svg) {
   inline-size: 100%;
   block-size: 100%;

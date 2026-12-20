@@ -1,6 +1,7 @@
 import type { AppLocale } from "@3asb/core";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { act, render } from "@testing-library/react";
+import { StrictMode } from "react";
 import { App, createApp, type AppInstance } from "../App";
 import type { SessionChannel, SessionMessage } from "../session/broadcast";
 import { csrf } from "../api/client";
@@ -29,13 +30,16 @@ export interface RenderAppOptions {
   path?: string;
   locale?: AppLocale;
   localeIsChoice?: boolean;
+  /** Wrap in StrictMode, as main.tsx does in development (effects mount, unmount and mount again). */
+  strict?: boolean;
 }
 
 /** Renders the real app (router, providers, lifecycle) at a path (the app is served at the root). */
-export function renderApp({ path = "/", locale = "en", localeIsChoice = true }: RenderAppOptions = {}) {
+export function renderApp({ path = "/", locale = "en", localeIsChoice = true, strict = false }: RenderAppOptions = {}) {
   csrf.clear();
   const tab = fakeChannel();
   const app: AppInstance = createApp({ history: createMemoryHistory({ initialEntries: [path] }), channel: tab.channel });
-  const view = render(<App app={app} initialLocale={locale} initialIsChoice={localeIsChoice} />);
+  const tree = <App app={app} initialLocale={locale} initialIsChoice={localeIsChoice} />;
+  const view = render(strict ? <StrictMode>{tree}</StrictMode> : tree);
   return { ...view, app, tab };
 }

@@ -2,6 +2,7 @@ import type { AppLocale } from "@3asb/core";
 import type { ReactNode } from "react";
 import arHorizontal from "../../../../docs/brand/identity/logo-v1/svg/lockup-ar-horizontal-black.svg";
 import enHorizontal from "../../../../docs/brand/identity/logo-v1/svg/lockup-en-horizontal-black.svg";
+import { Icon, type IconName } from "../components/Icon";
 import { LanguageSwitch } from "../components/LanguageSwitch";
 import { useLocale } from "../i18n/LocaleProvider";
 import { useT } from "../i18n/useT";
@@ -16,6 +17,17 @@ import { NuqtaMosaic } from "./NuqtaMosaic";
  * The 3 seal goes with English, the ع seal with Arabic.
  */
 const LOCKUPS: Record<AppLocale, string> = { en: enHorizontal, ar: arHorizontal };
+
+/**
+ * What the Work Pulse product covers, as the brand panel names it. Inventory lives
+ * in Work Pulse's own pages (FD-19), not yet in 3asb screens; the panel describes
+ * the product, not this app's current screens.
+ */
+const FEATURES = [
+  { icon: "shift", label: "auth.feature.attendance" },
+  { icon: "stock", label: "auth.feature.inventory" },
+  { icon: "report", label: "auth.feature.reports" },
+] as const satisfies readonly { icon: IconName; label: string }[];
 
 /**
  * Sign-in and onboarding, in the Concept 3 (Nuqta) CANDIDATE palette (draft, not the
@@ -36,9 +48,12 @@ export function AuthLayout({ children }: { children: ReactNode }) {
     <div className={styles.layout}>
       <SkipLink />
       <div className={styles.formSide}>
+        {/* Two Marigold quarter-circles from the Nuqta shape kit, at the form side's start corners (wide screens only). */}
+        <span className={styles.cornerArc} data-corner="start" aria-hidden="true" />
+        <span className={styles.cornerArc} data-corner="end" aria-hidden="true" />
         <header className={styles.bar}>
           <img className={styles.barLogo} src={LOCKUPS[locale]} alt={t("app.name")} />
-          <LanguageSwitch />
+          <LanguageSwitch withIcon />
         </header>
         <main id="main" tabIndex={-1} className={styles.main}>
           <div className={styles.panel}>{children}</div>
@@ -55,6 +70,16 @@ export function AuthLayout({ children }: { children: ReactNode }) {
               <span className={styles.taglineNuqta} aria-hidden="true" />
             </span>
           </p>
+          <ul className={styles.features} aria-label={t("auth.featuresLabel")}>
+            {FEATURES.map(({ icon, label }) => (
+              <li key={label} className={styles.feature}>
+                <span className={styles.featureTile}>
+                  <Icon name={icon} />
+                </span>
+                <span className={styles.featureLabel}>{t(label)}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       </aside>
     </div>

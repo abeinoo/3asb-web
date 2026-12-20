@@ -2,9 +2,19 @@
 export const SIGN_IN_REASONS = ["expired", "signed-out", "signed-out-elsewhere"] as const;
 export type SignInReason = (typeof SIGN_IN_REASONS)[number];
 
+/**
+ * Which sign-in step the address shows, so the browser's Back button leaves a
+ * step the way it came. Only the step is in the address, never an email, code or
+ * challenge: a step whose state is gone (a reload, Forward after Back) shows the
+ * step that starts it instead. No step is the mobile-number sign-in.
+ */
+export const SIGN_IN_STEPS = ["email", "code", "outcome", "password"] as const;
+export type SignInStep = (typeof SIGN_IN_STEPS)[number];
+
 export interface SignInSearch {
   redirect?: string;
   reason?: SignInReason;
+  step?: SignInStep;
 }
 
 /**
@@ -25,6 +35,10 @@ export function parseSignInSearch(search: Record<string, unknown>): SignInSearch
   const reason = search["reason"];
   if (typeof reason === "string" && (SIGN_IN_REASONS as readonly string[]).includes(reason)) {
     result.reason = reason as SignInReason;
+  }
+  const step = search["step"];
+  if (typeof step === "string" && (SIGN_IN_STEPS as readonly string[]).includes(step)) {
+    result.step = step as SignInStep;
   }
   return result;
 }
