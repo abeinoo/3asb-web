@@ -1,0 +1,70 @@
+# 3asb Web CI: the same checks as `npm run verify`, run on every pull request to main and every push to main.
+#
+# - No secrets, credentials or environment files are used. The unit tests run against the in-memory MSW fake
+#   backend, and an unmocked request fails the test (apps/web/src/test/setup.ts). Nothing here reaches Work Pulse,
+#   Google or any email service.
+# - Playwright e2e (`npm run e2e`) is not run here: it needs a local Work Pulse on a synthetic database and test
+#   credentials (apps/web/e2e/README.md).
+# - The required status check for branch protection is the job named "verify".
+name: 3asb Web CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js from .node-version
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          # No dependency cache: every run installs from the lockfile.
+          package-manager-cache: false
+
+      - name: Install dependencies (lockfile only)
+        id: install
+        run: npm ci
+
+      # Each check below runs whenever the install succeeded, so one failure does not hide another.
+      # Any failed step still fails the job.
+      - name: API client integrity (api:check)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run api:check
+
+      - name: Design tokens are current (tokens:check)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run tokens:check
+
+      - name: TypeScript (typecheck)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run typecheck
+
+      - name: ESLint (lint)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint
+
+      - name: Unit tests (test)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test
+
+      - name: Production build (web:build)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run web:build
