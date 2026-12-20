@@ -12,6 +12,8 @@ export const TEST_PASSWORD = "synthetic-password-1";
 export const TEST_PHONE_LOGIN = "+201012345678";
 export const TEST_OTP_CODE = "246810";
 export const TEST_INVITE_TOKEN = "synthetic-invite-token";
+/** A stand-in Google ID token: opaque to the UI, accepted by the fake backend for a linked account. */
+export const TEST_GOOGLE_ID_TOKEN = "synthetic-google-id-token";
 
 export function meContext(overrides: { permissions?: string[]; role?: "owner" | "staff"; preferredLocale?: "ar" | "en" | null } = {}): MeContext {
   return {

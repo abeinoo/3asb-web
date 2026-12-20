@@ -187,3 +187,13 @@ This is a contract finding, not a runtime one. The schema and client are byte co
   `resend_available_at` (optional), and `verifyActivationCode`'s `activation_token` (required). A missing required
   field fails as `internal_error`. `resolveRegistrationLink`'s summary mentions "the business display name", but
   no field is named, so 3asb shows no business name and uses only the status.
+- 2026-12-18 (re-pin to `0237bbfb`, FD-34):
+  - **Partly fixed upstream.** The `OtpChallenge` response now has a schema, `OtpChallengeData`, so the operations
+    above that answer with that response component are typed. `apps/web/src/api/onboarding.ts` still reads them through its runtime
+    checks. Moving it to the generated type is a separate cleanup.
+  - **New in the list.** `createGoogleSignInNonce` (`POST /api/v1/auth/google/nonce`) names
+    `data = { nonce, purpose, expires_at }` only in prose. `apps/web/src/api/google.ts` requires `nonce` and reads
+    `expires_at` if present.
+  - **Documentation defect.** In `openapi.yaml` (line 661), the `OtpChallengeData.challenge_token` description is an
+    unquoted flow-mapping value containing commas. YAML therefore truncates it to "Signed", and the generated type
+    keeps only that word. The field's type, `string`, is still correct. Low severity.

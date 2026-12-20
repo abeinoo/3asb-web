@@ -73,6 +73,75 @@ for (const locale of LOCALES) {
       await expect(page).toHaveURL(/\/payroll$/);
     });
 
+    test("both entry screens: one primary Continue, 'or', then two full-width secondary buttons", async ({ page }) => {
+      const main = page.getByRole("main");
+      const check = async (other: string) => {
+        const continueButton = main.getByRole("button", { name: copy.continue, exact: true });
+        const second = main.getByRole("button", { name: other, exact: true });
+        await expect(continueButton).toHaveAttribute("data-variant", "primary");
+        await expect(second).toHaveAttribute("data-variant", "quiet");
+        const google = main.getByRole("button", { name: copy.google, exact: true });
+        const boxes = [continueButton, main.getByText(copy.or, { exact: true }), second];
+        if ((await google.count()) > 0) {
+          await expect(google).toHaveAttribute("data-variant", "quiet");
+          boxes.push(google);
+        }
+        const rects = await Promise.all(boxes.map((box) => box.boundingBox()));
+        for (let i = 1; i < rects.length; i++) expect(rects[i]!.y).toBeGreaterThan(rects[i - 1]!.y); // stacked, in order
+        // The secondary buttons match the primary's width and each other's height.
+        for (const rect of [rects[2]!, ...(rects[3] ? [rects[3]] : [])]) {
+          expect(Math.abs(rect.width - rects[0]!.width)).toBeLessThan(1);
+          expect(Math.abs(rect.height - rects[2]!.height)).toBeLessThan(1);
+        }
+      };
+      await page.goto("/sign-in");
+      await expect(page.getByRole("textbox", { name: copy.phone })).toBeVisible();
+      await check(copy.emailSubmit);
+
+      await main.getByRole("button", { name: copy.emailSubmit, exact: true }).click();
+      await expect(page).toHaveURL(/step=email/);
+      await expect(page.getByRole("textbox", { name: copy.email })).toBeVisible();
+      await check(copy.withPhone);
+      await expect(page.locator("html")).toHaveAttribute("dir", dir);
+      expect(await axeViolations(page)).toEqual([]);
+
+      await main.getByRole("button", { name: copy.withPhone, exact: true }).click();
+      await expect(page.getByRole("textbox", { name: copy.phone })).toBeVisible();
+      expect(new URL(page.url()).searchParams.get("step")).toBeNull();
+    });
+
+    test("email sign-in: the code request carries the CSRF token, and the answer is followed honestly", async ({ page }) => {
+      // Whatever this Work Pulse has: 404 while email sign-in is off (or the route is absent),
+      // 202 with a challenge when it is on. Either way the screen says only what the answer means.
+      const sent: (string | null)[] = [];
+      page.on("request", (request) => {
+        if (request.url().endsWith("/api/v1/auth/email_otp")) sent.push(request.headers()["x-csrf-token"] ?? null);
+      });
+      await page.goto("/sign-in");
+      await expect(page.getByRole("heading", { level: 1, name: copy.signIn })).toBeVisible();
+      const address = `nobody-${locale}@example.test`; // synthetic; no account uses it
+      await page.getByRole("button", { name: copy.emailSubmit }).click(); // from the mobile-number screen
+      await expect(page).toHaveURL(/step=email/);
+      await page.getByRole("textbox", { name: copy.email }).fill(address);
+      const answer = page.waitForResponse((response) => response.url().endsWith("/api/v1/auth/email_otp"));
+      await page.getByRole("button", { name: copy.continue, exact: true }).click();
+      const status = (await answer).status();
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toBeTruthy(); // never refused for CSRF
+      expect(status).not.toBe(403);
+      if (status === 404) {
+        // Off on this server: the password fallback, with the address kept.
+        await expect(page).toHaveURL(/step=password/);
+        await expect(page.getByRole("textbox", { name: copy.email })).toHaveValue(address);
+        await expect(page.getByRole("button", { name: copy.backToEmail })).toHaveCount(0);
+      } else {
+        expect(status).toBe(202);
+        await expect(page).toHaveURL(/step=code/);
+      }
+      await expect(page.locator("html")).toHaveAttribute("dir", dir);
+      expect(await axeViolations(page)).toEqual([]);
+    });
+
     test("signing out in one tab signs out the other", async ({ context, page }) => {
       await signIn(page, locale, account);
       const other = await context.newPage();
@@ -91,6 +160,12 @@ for (const locale of LOCALES) {
       await expect(page.getByRole("heading", { level: 1, name: copy.signIn })).toBeVisible();
       await page.keyboard.press("Tab");
       await expect(page.getByRole("link", { name: locale === "ar" ? "انتقل إلى المحتوى الرئيسي" : "Skip to main content" })).toBeFocused();
+      await page.getByRole("button", { name: copy.emailSubmit }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1, name: copy.signIn })).toBeFocused();
+      await expect(page.getByRole("button", { name: copy.usePassword })).toHaveCount(0); // no password link on the email step
+      await page.goto("/sign-in?step=password"); // the fallback still opens by its address
+      await expect(page.getByRole("heading", { level: 1, name: copy.signIn })).toBeVisible();
       await page.getByRole("button", { name: copy.useEmail }).focus();
       await page.keyboard.press("Enter");
       await page.getByRole("textbox", { name: copy.email }).focus();

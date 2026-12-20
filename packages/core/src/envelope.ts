@@ -1,5 +1,5 @@
 import type { Pagination } from "@3asb/api";
-import { ApiError, codeForStatus, isApiErrorCode, type ApiErrorDetail } from "./errors";
+import { ApiError, codeForStatus, isApiErrorCode, type ApiErrorDetail, type ApiNextStep } from "./errors";
 
 /**
  * The parts of an HTTP response the normalizer needs. Satisfied by the fetch
@@ -50,7 +50,21 @@ function detailArray(value: unknown): ApiErrorDetail[] {
     if (typeof item["field"] === "string") detail.field = item["field"];
     if (typeof item["code"] === "string") detail.code = item["code"];
     if (typeof item["message"] === "string") detail.message = item["message"];
+    // next_steps: prose-documented on the account-outcome operations, not in the schema (CG-012).
+    const nextSteps = nextStepArray(item["next_steps"]);
+    if (nextSteps.length > 0) detail.nextSteps = nextSteps;
     return detail;
+  });
+}
+
+function nextStepArray(value: unknown): ApiNextStep[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(isObject).flatMap((item) => {
+    if (typeof item["action"] !== "string") return [];
+    const step: ApiNextStep = { action: item["action"] };
+    if (typeof item["available"] === "boolean") step.available = item["available"];
+    if (typeof item["requires"] === "string") step.requires = item["requires"];
+    return [step];
   });
 }
 

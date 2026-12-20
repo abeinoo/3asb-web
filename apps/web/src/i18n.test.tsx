@@ -14,7 +14,7 @@ describe("Arabic and English, RTL and LTR", () => {
   it("Arabic renders right-to-left with Arabic copy and the Arabic favicon", async () => {
     const icon = document.head.appendChild(Object.assign(document.createElement("link"), { rel: "icon" }));
     renderApp({ path: "/sign-in", locale: "ar" });
-    await screen.findByRole("heading", { level: 1, name: "تسجيل الدخول" });
+    await screen.findByRole("heading", { level: 1, name: "تسجيل الدخول إلى عصب" });
     expect(document.documentElement.lang).toBe("ar");
     expect(document.documentElement.dir).toBe("rtl");
     expect(document.title).toBe("تسجيل الدخول · عصب");
@@ -25,12 +25,12 @@ describe("Arabic and English, RTL and LTR", () => {
 
   it("the language switch flips direction and copy at once and saves the choice on this device only", async () => {
     renderApp({ path: "/sign-in", locale: "ar" });
-    await screen.findByRole("heading", { level: 1, name: "تسجيل الدخول" });
+    await screen.findByRole("heading", { level: 1, name: "تسجيل الدخول إلى عصب" });
     const before = backend.log.length;
     const toggle = screen.getByRole("button", { name: "غيّر اللغة إلى English" });
     expect(toggle.querySelector("[lang]")?.getAttribute("lang")).toBe("en");
     await userEvent.setup().click(toggle);
-    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
     expect(document.documentElement.dir).toBe("ltr");
     expect(document.documentElement.lang).toBe("en");
     expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe("en");
@@ -71,7 +71,7 @@ describe("Arabic and English, RTL and LTR", () => {
 });
 
 describe("message catalogs at runtime", () => {
-  const samples: Record<string, string | number> = { name: "Mona", seconds: 3, count: 11, role: "Cashier", section: "X", id: "req-1", login: "+201012345678", destination: "+20 ••78" };
+  const samples: Record<string, string | number> = { name: "Mona", seconds: 3, count: 11, role: "Cashier", section: "X", id: "req-1", login: "+201012345678", destination: "+20 ••78", email: "someone@example.test", time: "4:59" };
 
   it.each(SUPPORTED_LOCALES)("every %s shell message is valid ICU and formats without error", (locale) => {
     const errors: unknown[] = [];

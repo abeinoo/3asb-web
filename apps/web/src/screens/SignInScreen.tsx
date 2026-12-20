@@ -1,22 +1,32 @@
+import type { MeContext } from "@3asb/api";
 import { composePhoneLogin, DEFAULT_DIAL_REGION, isApiError } from "@3asb/core";
 import { useMutation } from "@tanstack/react-query";
-import { getRouteApi, Link } from "@tanstack/react-router";
-import { Fragment, useState, type FormEvent } from "react";
+import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
+import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { Form } from "react-aria-components";
+import { csrf } from "../api/client";
+import { startEmailSignIn } from "../api/emailSignIn";
+import type { OtpChallenge } from "../api/onboarding";
 import { signIn } from "../api/session";
+import type { AccountOutcome } from "../auth/accountOutcome";
+import { AccountOutcomeStep } from "../auth/AccountOutcomeStep";
 import { AuthLayout } from "../auth/AuthLayout";
 import styles from "../auth/Auth.module.css";
+import { otpReason, useDescribeAuthError } from "../auth/authErrors";
+import { EmailCodeStep } from "../auth/EmailCodeStep";
 import { EmailField } from "../auth/EmailField";
+import { GoogleSignIn } from "../auth/GoogleSignIn";
 import { PasswordField } from "../auth/PasswordField";
 import { PhoneField } from "../auth/PhoneField";
 import { TextButton } from "../auth/TextButton";
 import { useStepFocus } from "../auth/useStepFocus";
 import { Button } from "../components/Button";
+import { Icon } from "../components/Icon";
 import { ErrorReference, Notice, useDescribeError } from "../components/States";
 import { useDocumentTitle } from "../i18n/useDocumentTitle";
 import { useT } from "../i18n/useT";
 import { useSessionLifecycle } from "../session/lifecycle";
-import type { SignInReason } from "../session/redirect";
+import type { SignInReason, SignInSearch, SignInStep } from "../session/redirect";
 
 const route = getRouteApi("/sign-in");
 
@@ -26,41 +36,381 @@ const REASON_MESSAGE = {
   "signed-out-elsewhere": "signIn.sessionEnded",
 } as const satisfies Record<SignInReason, string>;
 
-type Step = "identify" | "password" | "forgot";
+/**
+ * Set when Work Pulse answers 404 to the code request (email sign-in switched
+ * off on this server), for the page's life, so "Continue with email" goes
+ * straight to the password fallback instead of a path that cannot work. Memory only.
+ */
+let emailCodeOffOnThisServer = false;
+/** Test seam. */
+export function resetEmailCodeAvailability(): void {
+  emailCodeOffOnThisServer = false;
+}
+
+/** The attempt in progress. Memory only, never in the address or in storage. */
+interface Attempt {
+  email: string;
+  challenge: OtpChallenge | null;
+  outcome: { outcome: AccountOutcome; via: { kind: "email"; email: string } | { kind: "google" } } | null;
+}
+
+const NO_ATTEMPT: Attempt = { email: "", challenge: null, outcome: null };
+
+/** The same search with `step` replaced (or removed). */
+function withStep(search: SignInSearch, step: SignInStep | undefined): SignInSearch {
+  const next: SignInSearch = { ...search };
+  delete next.step;
+  if (step) next.step = step;
+  return next;
+}
 
 /**
- * Sign-in in two steps: who (mobile number, or email), then the password.
+ * Sign-in, mobile first (2026-12-19):
  *
- * Enumeration-safe by construction. "Continue" sends nothing: the API has no
- * call that says whether a number has an account, and the screen never asks.
- * Everyone gets the password step, and a failed sign-in reads the same for a
- * wrong password, an unknown number and an inactive account, as the API's
- * single 401 does. "New to 3asb?" is offered to everyone, never because of the
- * number typed.
+ * 1. Mobile number (the first screen, no ?step): the number, then the password,
+ *    the flow 3asb has always had. Work Pulse has no mobile code sign-in.
+ * 2. Continue with email (?step=email → code): a one-time code
+ *    (POST /auth/email_otp…/session). The request step answers the same for every
+ *    address, and so does this screen: "If {email} can be used to sign in, we've
+ *    sent a code". Only after a valid code can Work Pulse say there is no account
+ *    (the outcome step).
+ * 3. Continue with Google (shown when this build has a client ID): Work Pulse
+ *    signs in, or links a first sign-in by its own rules; no code follows.
+ * 4. Password with an email address (?step=password): no link to it from the email
+ *    step (removed 2026-12-19); reached by its address, or when Work Pulse answers 404
+ *    to the code request. Deprecated, kept until every employee can use 2 or 3.
  *
- * "Forgot password?" opens its own step, which says plainly that resetting by
- * code is not available yet and whom to ask. Work Pulse has the recovery flow
- * designed but not in the API (CG-011), so nothing here pretends to send a code.
+ * The step is in the address (?step=) so Back works; the email, challenge and
+ * outcome are memory only and cleared when their step is left.
  */
 export function SignInScreen() {
   const t = useT();
-  const describe = useDescribeError();
   const lifecycle = useSessionLifecycle();
   const search = route.useSearch();
+  const navigate = useNavigate({ from: "/sign-in" });
   useDocumentTitle(t("signIn.title"));
 
-  const [step, setStep] = useState<Step>("identify");
-  const [mode, setMode] = useState<"phone" | "email">("phone");
+  const [attempt, setAttempt] = useState<Attempt>(NO_ATTEMPT);
+  const [passwordLogin, setPasswordLogin] = useState<{ email: string; emailOff: boolean }>({ email: "", emailOff: false });
+
+  // The step the address asks for, if its state exists; otherwise the step that starts it.
+  const step: SignInStep | "mobile" =
+    search.step === "code"
+      ? attempt.challenge
+        ? "code"
+        : "email"
+      : search.step === "outcome"
+        ? attempt.outcome
+          ? "outcome"
+          : "mobile"
+        : search.step === "email"
+          ? emailCodeOffOnThisServer
+            ? "password"
+            : "email"
+          : search.step === "password"
+            ? "password"
+            : "mobile";
+  const heading = useStepFocus(step);
+
+  // When the address leaves the code or outcome step by any route (Back included), the
+  // challenge and outcome are forgotten. Keyed on the address's step, not on the derived
+  // one, so a challenge that has just arrived is not dropped before its step is shown.
+  const [addressStep, setAddressStep] = useState(search.step);
+  if (search.step !== addressStep) {
+    setAddressStep(search.step);
+    if (search.step !== "code" && search.step !== "outcome" && (attempt.challenge || attempt.outcome)) {
+      setAttempt({ ...NO_ATTEMPT, email: attempt.email });
+    } else if (search.step === "outcome" && attempt.challenge) {
+      setAttempt({ ...attempt, challenge: null }); // the code is spent: nothing of it is kept
+    }
+  }
+
+  // A reload, or Forward after Back, onto a step whose state is gone: tidy the address.
+  useEffect(() => {
+    if (search.step === "code" && step !== "code") {
+      void navigate({ search: (previous) => withStep(previous, "email"), replace: true });
+    } else if (search.step === "outcome" && step !== "outcome") {
+      void navigate({ search: (previous) => withStep(previous, undefined), replace: true });
+    }
+  }, [search.step, step, navigate]);
+
+  const go = (next: SignInStep | undefined, replace = false) =>
+    navigate({ search: (previous) => withStep(previous, next), replace });
+
+  // The screen unmounts as the app opens, taking the attempt with it. Clearing it here first
+  // would make this render show a stale ?step=code and tidy the address, cancelling the redirect.
+  const signedIn = (me: MeContext) => void lifecycle.signedIn(me, search.redirect);
+
+  const showOutcome = (outcome: AccountOutcome, via: { kind: "email"; email: string } | { kind: "google" }) => {
+    // The challenge goes once the address shows the outcome (above), never before: until then
+    // this render still shows ?step=code, which needs it.
+    setAttempt((current) => ({ ...current, outcome: { outcome, via } }));
+    void go("outcome", step === "code"); // the spent code step is replaced, so Back does not return to it
+  };
+
+  // After Google, back to the first screen; after an email code, back to the email step.
+  // Only the address changes here: leaving the code or outcome step forgets them (above).
+  // Clearing them first would let the tidy-up below send this render to the first screen.
+  const restart = () => void go(attempt.outcome?.via.kind === "google" ? undefined : "email", true);
+
+  const continueWithEmail = () => {
+    if (emailCodeOffOnThisServer) {
+      setPasswordLogin({ email: attempt.email.trim(), emailOff: true });
+      void go("password");
+    } else {
+      void go("email");
+    }
+  };
+
+  return (
+    <AuthLayout>
+      {step === "mobile" ? (
+        <PasswordSignIn
+          key="mobile"
+          entry
+          headingRef={heading}
+          initialEmail=""
+          emailOff={false}
+          reason={search.reason}
+          onSignedIn={signedIn}
+          onUseEmailCode={null}
+          alternatives={
+            <SignInAlternatives
+              label={t("signIn.emailSubmit")}
+              onPress={continueWithEmail}
+              redirect={search.redirect}
+              onGoogleOutcome={(outcome) => showOutcome(outcome, { kind: "google" })}
+            />
+          }
+        />
+      ) : step === "email" ? (
+        <EmailStep
+          key="email"
+          headingRef={heading}
+          email={attempt.email}
+          onEmailChange={(email) => setAttempt((current) => ({ ...current, email }))}
+          onCodeSent={(email, challenge) => {
+            setAttempt({ email, challenge, outcome: null });
+            void go("code");
+          }}
+          onEmailOff={(email) => {
+            emailCodeOffOnThisServer = true;
+            setPasswordLogin({ email, emailOff: true });
+            void go("password", true);
+          }}
+          alternatives={
+            <SignInAlternatives
+              label={t("signIn.withPhone")}
+              onPress={() => void go(undefined)}
+              redirect={search.redirect}
+              onGoogleOutcome={(outcome) => showOutcome(outcome, { kind: "google" })}
+            />
+          }
+        />
+      ) : step === "code" && attempt.challenge ? (
+        <EmailCodeStep
+          key={attempt.challenge.challengeToken}
+          email={attempt.email.trim()}
+          challenge={attempt.challenge}
+          headingRef={heading}
+          onSignedIn={signedIn}
+          onOutcome={(outcome) => showOutcome(outcome, { kind: "email", email: attempt.email.trim() })}
+          onRestart={restart}
+        />
+      ) : step === "outcome" && attempt.outcome ? (
+        <AccountOutcomeStep
+          outcome={attempt.outcome.outcome}
+          via={attempt.outcome.via}
+          headingRef={heading}
+          onRestart={restart}
+        />
+      ) : (
+        <PasswordSignIn
+          key="password"
+          headingRef={heading}
+          initialEmail={passwordLogin.email}
+          emailOff={passwordLogin.emailOff || emailCodeOffOnThisServer}
+          reason={undefined}
+          onSignedIn={signedIn}
+          onUseEmailCode={emailCodeOffOnThisServer ? null : () => void go("email")}
+        />
+      )}
+    </AuthLayout>
+  );
+}
+
+// --- The other ways in, the same on both entry screens ---
+
+interface SignInAlternativesProps {
+  /** The other method: "Continue with email" on the mobile screen, "Continue with mobile number" on the email one. */
+  label: string;
+  onPress: () => void;
+  redirect: string | undefined;
+  onGoogleOutcome: (outcome: AccountOutcome) => void;
+}
+
+/**
+ * "or", then two full-width secondary buttons, stacked: the other method, then Google.
+ * Either one is enough. Google renders nothing without a client ID.
+ */
+function SignInAlternatives({ label, onPress, redirect, onGoogleOutcome }: SignInAlternativesProps) {
+  const t = useT();
+  return (
+    <>
+      <p className={styles.or}>{t("auth.or")}</p>
+      <div className={styles.alternatives}>
+        <Button variant="quiet" block onPress={onPress}>
+          {label}
+        </Button>
+        <GoogleSignIn redirect={redirect} onOutcome={onGoogleOutcome} />
+      </div>
+    </>
+  );
+}
+
+// --- Continue with email: the address ---
+
+interface EmailStepProps {
+  headingRef: RefObject<HTMLHeadingElement | null>;
+  email: string;
+  onEmailChange: (email: string) => void;
+  onCodeSent: (email: string, challenge: OtpChallenge) => void;
+  onEmailOff: (email: string) => void;
+  /** "or", then the other ways in (SignInAlternatives). */
+  alternatives: ReactNode;
+}
+
+/**
+ * The address is sent to Work Pulse, which sends a code to it whether or not an
+ * account uses it. Nothing on this step depends on that: success always moves to
+ * the code step with the same words.
+ */
+function EmailStep({ headingRef, email, onEmailChange, onCodeSent, onEmailOff, alternatives }: EmailStepProps) {
+  const t = useT();
+  const describe = useDescribeAuthError();
+  const [sending, setSending] = useState(false);
+  const [failure, setFailure] = useState<{ message: string; requestId: string | null } | null>(null);
+  // Set on every mount, not only at creation: StrictMode (development) mounts, unmounts and
+  // mounts again, and an answer must not be dropped because of that rehearsal.
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const address = email.trim();
+    if (sending || !address) return; // one request at a time: each one sends an email
+    setSending(true);
+    setFailure(null);
+    try {
+      const challenge = await startEmailSignIn(address);
+      if (live.current) onCodeSent(address, challenge);
+    } catch (error) {
+      if (!live.current) return;
+      if (isApiError(error) && error.code === "not_found") return onEmailOff(address);
+      if (isApiError(error) && error.code === "forbidden") {
+        csrf.clear();
+        setFailure({ message: t("signIn.sessionChanged"), requestId: error.requestId });
+      } else if (otpReason(error) === "otp.channel_unavailable") {
+        setFailure({ message: t("emailCode.channelUnavailable"), requestId: isApiError(error) ? error.requestId : null });
+      } else {
+        const described = describe(error);
+        setFailure({ message: described.message, requestId: described.requestId });
+      }
+    } finally {
+      if (live.current) setSending(false);
+    }
+  };
+
+  return (
+    <>
+      <h1 ref={headingRef} tabIndex={-1}>
+        {t("signIn.heading")}
+      </h1>
+      <p className={styles.muted}>{t("signIn.emailIntro")}</p>
+
+      {failure ? (
+        <Notice tone="error">
+          <p>{failure.message}</p>
+          <ErrorReference requestId={failure.requestId} />
+        </Notice>
+      ) : null}
+
+      <Form className={styles.form} onSubmit={(event) => void submit(event)} aria-label={t("signIn.title")}>
+        <EmailField value={email} onChange={onEmailChange} autoComplete="email" />
+        {/* Not isDisabled while sending: submit() ignores presses until the answer, and the label says why. */}
+        <Button type="submit" block data-busy={sending || undefined}>
+          {sending ? t("signIn.sendingCode") : t("signIn.continue")}
+          {sending ? null : (
+            <span className={styles.buttonEnd}>
+              <Icon name="arrowNext" size="sm" />
+            </span>
+          )}
+        </Button>
+        <p role="status" className="visually-hidden">
+          {sending ? t("signIn.sendingCode") : ""}
+        </p>
+      </Form>
+
+      {alternatives}
+    </>
+  );
+}
+
+// --- Mobile number (the first screen), and the password fallback ---
+
+type PasswordStep = "identify" | "password" | "forgot";
+
+interface PasswordSignInProps {
+  /** The first screen: mobile number only, the other ways to sign in below it. */
+  entry?: boolean;
+  /** Shown under Continue on the first screen, in place of the email/mobile switch. */
+  alternatives?: ReactNode;
+  headingRef: RefObject<HTMLHeadingElement | null>;
+  initialEmail: string;
+  /** Email sign-in answered 404: say so, and do not offer to go back to it. */
+  emailOff: boolean;
+  reason: SignInReason | undefined;
+  onSignedIn: (me: MeContext) => void;
+  /** Back to email sign-in; null when it is off on this server. */
+  onUseEmailCode: (() => void) | null;
+}
+
+/**
+ * Password sign-in, unchanged in behaviour: who (mobile number, or email), then
+ * the password. Enumeration-safe by construction: "Continue" sends nothing, and a
+ * failed sign-in reads the same for a wrong password, an unknown login and an
+ * inactive account, as the API's single 401 does.
+ *
+ * Deprecated by Work Pulse (POST /auth/login carries a Deprecation header); when
+ * the owner switches it off the API answers 403 auth.password_login_disabled,
+ * which is said plainly here rather than read as a CSRF refusal.
+ */
+function PasswordSignIn({ entry = false, alternatives, headingRef, initialEmail, emailOff, reason, onSignedIn, onUseEmailCode }: PasswordSignInProps) {
+  const t = useT();
+  const describe = useDescribeError();
+  const [step, setStep] = useState<PasswordStep>("identify");
+  const [mode, setMode] = useState<"phone" | "email">(!entry && (initialEmail || emailOff) ? "email" : "phone");
   const [region, setRegion] = useState<string>(DEFAULT_DIAL_REGION);
   const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
-  const heading = useStepFocus(step);
+  const [email, setEmail] = useState(initialEmail);
+  // The screen focuses this heading when the fallback opens; within it, each step change does too.
+  const previousStep = useRef(step);
+  useEffect(() => {
+    if (previousStep.current === step) return;
+    previousStep.current = step;
+    headingRef.current?.focus();
+  }, [step, headingRef]);
 
   const login = mode === "phone" ? composePhoneLogin(region, phone) : email.trim();
 
   const mutation = useMutation({
     mutationFn: signIn,
-    onSuccess: (me) => lifecycle.signedIn(me, search.redirect),
+    onSuccess: onSignedIn,
   });
 
   const identify = (event: FormEvent<HTMLFormElement>) => {
@@ -84,7 +434,10 @@ export function SignInScreen() {
   function signInFailure(error: unknown): { message: string; requestId: string | null } {
     if (isApiError(error)) {
       if (error.code === "unauthenticated") return { message: t("signIn.failed"), requestId: null };
-      // On login, the contract documents 403 only as a CSRF refusal (stale token from another tab).
+      if (error.code === "forbidden" && error.details.some((detail) => detail.code === "auth.password_login_disabled")) {
+        return { message: t("signIn.passwordDisabled"), requestId: error.requestId };
+      }
+      // Otherwise, on login, 403 is the CSRF refusal (stale token from another tab).
       if (error.code === "forbidden") return { message: t("signIn.sessionChanged"), requestId: error.requestId };
       if (error.code === "rate_limited" && error.retryAfterSeconds) {
         return { message: t("signIn.rateLimited", { seconds: error.retryAfterSeconds }), requestId: error.requestId };
@@ -95,16 +448,29 @@ export function SignInScreen() {
   }
   const failure = mutation.isError ? signInFailure(mutation.error) : null;
 
+  const backToEmail = onUseEmailCode ? (
+    <div className={styles.fallback}>
+      <TextButton onPress={onUseEmailCode}>{t("signIn.backToEmail")}</TextButton>
+    </div>
+  ) : null;
+
   return (
-    <AuthLayout>
-      <h1 ref={heading} tabIndex={-1}>
-        {step === "forgot" ? t("signIn.forgotTitle") : t("signIn.title")}
+    <>
+      {entry && step === "identify" ? (
+        <p className={styles.eyebrow}>
+          <Icon name="report" size="sm" />
+          {t("auth.platformLabel")}
+        </p>
+      ) : null}
+      <h1 ref={headingRef} tabIndex={-1}>
+        {step === "forgot" ? t("signIn.forgotTitle") : t("signIn.heading")}
       </h1>
 
       {step === "identify" ? (
         <Fragment key="identify">
           <p className={styles.muted}>{mode === "phone" ? t("signIn.introPhone") : t("signIn.introEmail")}</p>
-          {search.reason ? <Notice tone="info">{t(REASON_MESSAGE[search.reason])}</Notice> : null}
+          {emailOff ? <Notice tone="info">{t("signIn.emailOff")}</Notice> : null}
+          {reason ? <Notice tone="info">{t(REASON_MESSAGE[reason])}</Notice> : null}
 
           <Form className={styles.form} onSubmit={identify} aria-label={t("signIn.title")}>
             {mode === "phone" ? (
@@ -114,22 +480,32 @@ export function SignInScreen() {
             )}
             <Button type="submit" block>
               {t("signIn.continue")}
+              <span className={styles.buttonEnd}>
+                <Icon name="arrowNext" size="sm" />
+              </span>
             </Button>
           </Form>
 
-          <div className={styles.links}>
-            <TextButton onPress={() => setMode(mode === "phone" ? "email" : "phone")}>
-              {mode === "phone" ? t("signIn.useEmail") : t("signIn.usePhone")}
-            </TextButton>
-          </div>
-
-          <hr className={styles.divider} />
-          <p>
-            {t("signIn.newHere")}{" "}
-            <Link to="/welcome" className={styles.textLink}>
-              {t("signIn.getStarted")}
-            </Link>
-          </p>
+          {entry ? (
+            <>
+              {alternatives}
+              <p className={styles.newHere}>
+                {t("signIn.newHere")}{" "}
+                <Link to="/welcome" className={styles.textLink}>
+                  {t("signIn.getStarted")}
+                </Link>
+              </p>
+            </>
+          ) : (
+            <>
+              <p className={styles.or}>{t("auth.or")}</p>
+              <Button variant="quiet" block onPress={() => setMode(mode === "phone" ? "email" : "phone")}>
+                <Icon name={mode === "phone" ? "mail" : "phone"} size="sm" />
+                {mode === "phone" ? t("signIn.useEmail") : t("signIn.usePhone")}
+              </Button>
+              {backToEmail}
+            </>
+          )}
         </Fragment>
       ) : step === "forgot" ? (
         <Fragment key="forgot">
@@ -149,6 +525,7 @@ export function SignInScreen() {
       ) : (
         <Fragment key="password">
           <p className={styles.muted}>{t("signIn.passwordIntro")}</p>
+          {emailOff || entry ? null : <Notice tone="info">{t("signIn.passwordDeprecated")}</Notice>}
 
           <div className={styles.identity}>
             <p className={styles.identityText}>
@@ -171,14 +548,7 @@ export function SignInScreen() {
 
           <Form className={styles.form} onSubmit={submit} aria-label={t("signIn.title")}>
             {/* Password managers pair the saved password with this username. */}
-            <input
-              type="text"
-              name="username"
-              autoComplete="username"
-              value={login ?? ""}
-              readOnly
-              hidden
-            />
+            <input type="text" name="username" autoComplete="username" value={login ?? ""} readOnly hidden />
             <PasswordField
               name="password"
               label={t("signIn.password")}
@@ -200,6 +570,6 @@ export function SignInScreen() {
           </Form>
         </Fragment>
       )}
-    </AuthLayout>
+    </>
   );
 }

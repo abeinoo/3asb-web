@@ -14,8 +14,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Sign in (sets the Devise session cookie)
-         * @description Rate limited — 10 attempts / 5 min per IP + login, 60 / min per IP (429, standard envelope). A request sent by a browser (Origin or Sec-Fetch-Site / Sec-Fetch-Mode header) must carry the CSRF token of its own session (X-CSRF-Token header or authenticity_token parameter), or it is answered 403 before any credential is checked. Native clients send no browser headers and need no token.
+         * Sign in with a password (sets the Devise session cookie) — DEPRECATED
+         * @deprecated
+         * @description DEPRECATED (2026-12-19): ordinary password login. Use /auth/email_otp or /auth/google/session. While config/authentication.yml keeps password_login on (the default), it works unchanged and every answer carries a `Deprecation` header (and `Sunset` once a date is set); when it is off, 403 forbidden, details[0].code auth.password_login_disabled, before any credential is read. Rate limited — 10 attempts / 5 min per IP + login, 60 / min per IP (429, standard envelope). A request sent by a browser (Origin or Sec-Fetch-Site / Sec-Fetch-Mode header) must carry the CSRF token of its own session (X-CSRF-Token header or authenticity_token parameter), or it is answered 403 before any credential is checked. Native clients send no browser headers and need no token.
          */
         post: operations["loginWithSession"];
         delete?: never;
@@ -624,8 +625,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Token sign-in — issues a 15-minute access token and a single-use refresh token (T-1)
-         * @description Same credential check, single failure answer and rate limits as /auth/login. No cookie is set. Responses are never cached. At most 10 live sessions per user (the least recently used is revoked, T-3); a sign-in on the same install replaces that install's session.
+         * Token sign-in with a password — issues a 15-minute access token and a single-use refresh token (T-1) — DEPRECATED
+         * @deprecated
+         * @description DEPRECATED (2026-12-19): ordinary password login; use /auth/email_otp/tokens or /auth/google/tokens (same token body). Deprecation / Sunset headers and the 403 auth.password_login_disabled switch exactly as /auth/login. Same credential check, single failure answer and rate limits as /auth/login. No cookie is set. Responses are never cached. At most 10 live sessions per user (the least recently used is revoked, T-3); a sign-in on the same install replaces that install's session.
          */
         post: operations["createApiTokens"];
         delete?: never;
@@ -663,6 +665,187 @@ export interface paths {
         post?: never;
         /** Log out this device (access token) */
         delete: operations["revokeCurrentApiSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/email_otp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Passwordless sign-in — send a one-time code to an email address
+         * @description Always 202 with the same shape for every well-formed address, whether or not an account uses it (no enumeration); the code goes to the address typed and is never returned. Never creates an account. 6 digits, valid 5 minutes, at most 5 attempts, 3 resends (cooldowns 60 / 120 / 300 s), single use; only its HMAC is stored. 422 only for account-independent problems (otp.invalid_destination, otp.channel_unavailable). Rate limits (429): 5 / 15 min per IP + mailbox, 10 / hour per mailbox from any IP ("+tag" and Gmail dot variants share one mailbox), the per-IP hourly ceiling, the CAPTCHA thresholds (otp.captcha_required) and silent per-destination delivery caps. 404 while email sign-in is disabled. Never cached.
+         */
+        post: operations["startEmailOtpSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/email_otp/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resend the email sign-in code (a new code; the previous one stops working)
+         * @description 429 otp.cooldown with Retry-After before the cooldown ends; 422 otp.resend_limit after 3 resends, otp.not_found once the challenge is over. Rate limit 30 / 15 minutes per IP (all steps together).
+         */
+        post: operations["resendEmailOtpSignInCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/email_otp/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify the email code and sign in to the Devise session cookie (same session, payload and logout as /auth/login)
+         * @description The code is consumed (single use) whatever follows. An eligible account (active, activated, trusted email) is signed in: 200, data = { user: <the /auth/login payload> }; the CSRF token rotates. A browser needs its session's CSRF token, as for /auth/login. Code errors (422): otp.invalid, otp.expired, otp.locked (5 wrong codes), otp.not_found. After a valid code, without a session (422, details[0].code with details[0].next_steps): auth.no_account (next steps join_workspace via a registration link; create_workspace not available), auth.account_inactive, auth.account_pending_activation (activate_account), auth.account_unavailable. Rate limit 30 / 15 minutes per IP (all steps together).
+         */
+        post: operations["loginWithEmailOtpSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/email_otp/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify the email code and issue API tokens (same body, lifetimes, refresh and logout as /auth/tokens)
+         * @description Same code check and outcomes as /auth/email_otp/session; issues an API session through the existing token issuer (no cookie): 201, data = { access_token, access_token_expires_at, refresh_token, refresh_token_expires_at, session: { id }, user }. 404 while API tokens or email sign-in are disabled.
+         */
+        post: operations["createApiTokensWithEmailOtp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/google/nonce": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Single-use OIDC nonce (10 minutes) to pass to Google before a Google sign-in or link
+         * @description purpose=sign_in is public; purpose=link needs a signed-in user (cookie or Bearer) and the nonce is bound to that user. Pass the returned nonce to Google Identity Services / the native Google SDK as the `nonce` parameter and send it back with the ID token. 404 while Google Sign-In is disabled. Never cached. Rate limit 30 / 15 minutes per IP.
+         */
+        post: operations["createGoogleSignInNonce"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/google/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Google Sign-In into the Devise session cookie (same session, payload and logout as /auth/login)
+         * @description Verifies the Google ID token (signature, iss, aud, exp, iat, sub, nonce) and signs in the account LINKED to its `sub`. No one-time code is asked for. First sign-in (no live link for `sub`): links automatically the one account whose email equals Google's email when email_verified is true, Google is authoritative for the address (@gmail.com, or a Workspace `hd` equal to the address's domain), the account is active, activated, has a trusted (legacy or verified) email and no live or removed Google link; audited. Never creates an account or a workspace. Every token or nonce problem (invalid or expired token, wrong audience or issuer, unknown key, used or unknown nonce) is the same 401 "Invalid credentials". After a valid token (422, details[0].code, with details[0].next_steps): auth.no_account, auth.account_inactive, auth.account_pending_activation, auth.account_unavailable, google.email_unverified; 409 google.identity_conflict. A browser needs its session's CSRF token, as for /auth/login; the CSRF token rotates on success. data = { user: <the /auth/login payload> }. 503 service_unavailable (Retry-After) when Google's signing keys cannot be obtained. Rate limit 20 / 5 minutes per IP.
+         */
+        post: operations["loginWithGoogleSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/google/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Google Sign-In into the API token realm (same body, lifetimes, refresh and logout as /auth/tokens)
+         * @description Same verification and refusals as /auth/google/session; issues an API session through the existing token issuer (no cookie), including the automatic first-sign-in link and the account outcomes. 404 while API tokens or Google Sign-In are disabled. Rate limit 20 / 5 minutes per IP.
+         */
+        post: operations["createApiTokensWithGoogle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/external_identities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in user's live Google link (provider, email, linked_at, last_sign_in_at) */
+        get: operations["listMyExternalIdentities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/external_identities/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link a Google account to the signed-in account (current password + ID token with a link nonce)
+         * @description Errors (details[0].code): google.password_invalid, google.token_invalid, google.email_unverified (422); google.already_linked (409 — this Google account, or another one, is already linked); google.unavailable (503). Rate limit 10 / 15 minutes per user.
+         */
+        post: operations["linkMyGoogleAccount"];
+        /**
+         * Unlink the signed-in account's Google account (current password); existing sessions stay valid
+         * @description Errors (details[0].code): google.password_invalid, google.last_sign_in_method (422); google.not_linked (404). Rate limit 10 / 15 minutes per user (shared with link).
+         */
+        delete: operations["unlinkMyGoogleAccount"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1580,6 +1763,703 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/salary_payment_holds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Salary payment holds of the employees the caller may view (view_salary_payment_holds) */
+        get: operations["listSalaryPaymentHolds"];
+        put?: never;
+        /** Place a salary payment hold (manage_salary_payment_holds; one active hold per employee; audited) */
+        post: operations["createSalaryPaymentHold"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/salary_payment_holds/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Release an active hold (manage_salary_payment_holds; audited) */
+        patch: operations["releaseSalaryPaymentHold"];
+        trace?: never;
+    };
+    "/api/v1/payroll_periods/{payroll_period_id}/bank_transfer_export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payroll_period_id: components["parameters"]["PayrollPeriodId"];
+            };
+            cookie?: never;
+        };
+        /** Bank-transfer CSV of a finalized or paid period (view_payroll; recorded as a salary view) */
+        get: operations["exportPayrollBankTransfer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Products with on-hand stock in the caller's Products warehouse reach (view_products or manage_inventory)
+         * @description Full list unless `page`/`per_page` is sent, by name. `warehouse_id` narrows the stock context to one reachable
+         *     warehouse (another warehouse is 403); products excluded from the context are not listed.
+         */
+        get: operations["listInventoryProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** One product; cost, stock per warehouse and stock value only with stock valuation */
+        get: operations["getInventoryProduct"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/brands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Brands of the business (view_products or manage_inventory) */
+        get: operations["listInventoryBrands"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/product_categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Product categories of the business (view_products or manage_inventory) */
+        get: operations["listInventoryProductCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/warehouses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Operational warehouses within the caller's view_warehouses / manage_inventory scope */
+        get: operations["listInventoryWarehouses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/warehouses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** One warehouse in the caller's scope (another is 404) */
+        get: operations["getInventoryWarehouse"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reports/current_stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Current stock per tracked product in the view_inventory_reports warehouse scope
+         * @description On-hand from the movement ledger, last cost, average unit cost and stock value per active tracked product.
+         *     `warehouse_id` narrows to one warehouse; one outside the caller's scope gives zero stock (as on the web report).
+         *     `meta.total_value` and `meta.out_of_stock_count` summarise the result.
+         */
+        get: operations["getInventoryCurrentStockReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/goods_receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Goods receipts in the caller's receipt view scope (newest first)
+         * @description Full list unless `page`/`per_page` is sent. Dates are ISO 8601 (`YYYY-MM-DD`).
+         */
+        get: operations["listGoodsReceipts"];
+        put?: never;
+        /** Create a draft receipt (create_goods_receipts / manage_inventory; warehouse in that scope; audited) */
+        post: operations["createGoodsReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/goods_receipts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** One receipt with items and settlement amounts (receipt view or operation permissions, each in its own warehouse scope) */
+        get: operations["getGoodsReceipt"];
+        /** Alias of PATCH */
+        put: operations["updateGoodsReceiptViaPut"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit a draft or rejected receipt (same rules as create) */
+        patch: operations["updateGoodsReceipt"];
+        trace?: never;
+    };
+    "/api/v1/inventory/goods_receipts/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Submit a draft or rejected receipt for approval (create_goods_receipts / manage_inventory) */
+        patch: operations["submitGoodsReceipt"];
+        trace?: never;
+    };
+    "/api/v1/inventory/goods_receipts/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Approve a pending receipt (approve_goods_receipts / manage_inventory; self-approval and warehouse reach checked by the service) */
+        patch: operations["approveGoodsReceipt"];
+        trace?: never;
+    };
+    "/api/v1/inventory/goods_receipts/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Reject a pending receipt with a reason (approve_goods_receipts / manage_inventory) */
+        patch: operations["rejectGoodsReceipt"];
+        trace?: never;
+    };
+    "/api/v1/inventory/goods_receipts/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Confirm an approved receipt — posts the stock (confirm_goods_receipts / manage_inventory) */
+        patch: operations["confirmGoodsReceipt"];
+        trace?: never;
+    };
+    "/api/v1/inventory/goods_receipts/{id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Void a confirmed or approved receipt with a reason (void_goods_receipts / manage_inventory) */
+        patch: operations["voidGoodsReceipt"];
+        trace?: never;
+    };
+    "/api/v1/inventory/goods_receipts/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Cancel a not-yet-approved receipt with a reason (create_goods_receipts / manage_inventory) */
+        patch: operations["cancelGoodsReceipt"];
+        trace?: never;
+    };
+    "/api/v1/inventory/stock_issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stock issues in the caller's issue view scope (newest first; unfinished imports excluded)
+         * @description Full list unless `page`/`per_page` is sent. Dates are ISO 8601.
+         */
+        get: operations["listStockIssues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/stock_issues/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** One issue with items, people and (while pending) stock availability */
+        get: operations["getStockIssue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit_failures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Audit entries of the business that could not be written yet (monitor_audit_failures; owners implicitly)
+         * @description Full list unless `page`/`per_page` is sent, newest attempt first. `meta.counts` gives open / escalated / resolved
+         *     totals of the whole business regardless of the status filter.
+         */
+        get: operations["listAuditFailures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit_failures/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** One event with its delivery attempts (monitor_audit_failures) */
+        get: operations["getAuditFailure"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/permission_roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Permission roles of the business (manage_roles) */
+        get: operations["listPermissionRoles"];
+        put?: never;
+        /** Create a role (manage_roles; nobody grants beyond their own permissions, scopes, branches or warehouses; scope changes audited) */
+        post: operations["createPermissionRole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/permission_roles/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The role editor's catalogue — groups, dependencies, scope options, and what the caller may grant (manage_roles) */
+        get: operations["getPermissionCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/permission_roles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** One role with its permissions, scopes, selected branches / warehouses and members (manage_roles) */
+        get: operations["getPermissionRole"];
+        /** Alias of PATCH */
+        put: operations["updatePermissionRoleViaPut"];
+        post?: never;
+        /** Delete a role without members (manage_roles, a role not above the caller's own) */
+        delete: operations["deletePermissionRole"];
+        options?: never;
+        head?: never;
+        /** Change a role (manage_roles, a role not above the caller's own; same grant rules as create) */
+        patch: operations["updatePermissionRole"];
+        trace?: never;
+    };
+    "/api/v1/permission_roles/{id}/assign_user": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give a user this role (RoleAssignmentRule; never the owner, never above the caller) */
+        post: operations["assignPermissionRoleUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/permission_roles/{id}/remove_user": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove this role from a user (RoleAssignmentRule) */
+        delete: operations["removePermissionRoleUser"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/performance_reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Monthly reviews within the caller's view_monthly_reviews scope (without it, only the caller's own finalized reviews)
+         * @description Full list unless `page`/`per_page` is sent. Filters: `filter[status]`, `filter[employee_id]`, `filter[reviewer_id]`,
+         *     `filter[department_id]`, `filter[branch_id]`, `filter[review_year]`, `filter[review_month]`.
+         *     Sorts: `review_year`, `review_month`, `average_score`, `created_at` (default `-review_year,-review_month,-created_at`).
+         */
+        get: operations["listPerformanceReviews"];
+        put?: never;
+        /** Create a review (manage_reviews; the employee inside manage_reviews' own scope; audited) */
+        post: operations["createPerformanceReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/performance_reviews/employees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Active employees the caller may review (manage_reviews' own scope, plus the caller) */
+        get: operations["listReviewableEmployees"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/performance_reviews/composer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The scoring sheet for an employee and month — criteria of the active template with the month's observation counts */
+        get: operations["getPerformanceReviewComposer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/performance_reviews/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** One review with its criterion scores (view_monthly_reviews in scope, or the caller's own finalized review) */
+        get: operations["getPerformanceReview"];
+        /** Alias of PATCH */
+        put: operations["updatePerformanceReviewViaPut"];
+        post?: never;
+        /** Delete a review that is not finalized (manage_reviews; employee inside its own scope; audited with a snapshot) */
+        delete: operations["deletePerformanceReview"];
+        options?: never;
+        head?: never;
+        /** Edit a review that is not finalized (manage_reviews; employee inside its own scope; audited) */
+        patch: operations["updatePerformanceReview"];
+        trace?: never;
+    };
+    "/api/v1/performance_reviews/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Submit a draft (manage_reviews; employee inside its own scope; audited) */
+        patch: operations["submitPerformanceReview"];
+        trace?: never;
+    };
+    "/api/v1/performance_reviews/{id}/finalize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Finalize (lock) a review (finalize_reviews; employee inside finalize_reviews' own scope — never manage_reviews'; audited) */
+        patch: operations["finalizePerformanceReview"];
+        trace?: never;
+    };
+    "/api/v1/performance_observations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Observations within the caller's view_notes / create_observations scope
+         * @description Full list unless `page`/`per_page` is sent. Filters: `filter[employee_id]`, `filter[observed_by_id]`,
+         *     `filter[evaluation_criterion_id]`, `filter[observation_type]`, `filter[observed_from]`, `filter[observed_to]` (dates).
+         *     Sorts: `observation_date`, `created_at` (default `-observation_date,-created_at`).
+         */
+        get: operations["listPerformanceObservations"];
+        put?: never;
+        /** Record an observation (create_observations; employee must be one the caller may observe; audited) */
+        post: operations["createPerformanceObservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/performance_observations/criteria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Criteria an observation of the employee may use (active template of the employee's department) */
+        get: operations["listPerformanceObservationCriteria"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/performance_observations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** One observation (view_notes or create_observations, in scope) */
+        get: operations["getPerformanceObservation"];
+        /** Alias of PATCH */
+        put: operations["updatePerformanceObservationViaPut"];
+        post?: never;
+        /** Delete an observation (author or owner, create_observations; audited with a snapshot, fails closed) */
+        delete: operations["deletePerformanceObservation"];
+        options?: never;
+        head?: never;
+        /** Revise an observation (author or owner, create_observations; audited) */
+        patch: operations["updatePerformanceObservation"];
+        trace?: never;
+    };
     "/api/v1/payroll_line_items/{id}/approve": {
         parameters: {
             query?: never;
@@ -1986,6 +2866,380 @@ export interface components {
             period_month?: number;
             period_year?: number;
         };
+        SalaryPaymentHold: {
+            id: number;
+            employee: {
+                id?: number;
+                full_name?: string;
+            };
+            /** Format: date */
+            effective_from: string;
+            reason?: string | null;
+            notes?: string | null;
+            active: boolean;
+            created_by_id?: number | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            released_at?: string | null;
+            released_by_id?: number | null;
+            release_reason?: string | null;
+        };
+        PersonRef: {
+            id: number;
+            full_name: string;
+        };
+        PerformanceReview: {
+            id: number;
+            employee: components["schemas"]["PersonRef"];
+            reviewer: components["schemas"]["PersonRef"];
+            department: {
+                id?: number;
+                name?: string;
+            };
+            /** @description Branch snapshot taken when the review was created. */
+            branch_id?: number | null;
+            review_year: number;
+            review_month: number;
+            review_period?: string | null;
+            /** @enum {string} */
+            status: "draft" | "submitted" | "finalized";
+            /** @description Decimal string (average of the 1–5 scores). */
+            average_score?: string | null;
+            notes?: string | null;
+            /** Format: date-time */
+            finalized_at?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PerformanceReviewDetail: components["schemas"]["PerformanceReview"] & {
+            scores: {
+                criterion?: {
+                    id?: number;
+                    name?: string;
+                };
+                score?: number;
+            }[];
+        };
+        PerformanceObservation: {
+            id: number;
+            employee: components["schemas"]["PersonRef"];
+            observed_by: components["schemas"]["PersonRef"];
+            criterion: {
+                id?: number;
+                name?: string;
+            };
+            /** @enum {string} */
+            observation_type: "positive" | "negative" | "neutral";
+            /** Format: date */
+            observation_date: string;
+            note?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PermissionRoleSummary: {
+            id: number;
+            name: string;
+            description?: string | null;
+            /** @enum {string|null} */
+            role_type?: "branch_manager" | "area_manager" | "accountant" | "employee" | null;
+            /** @enum {string} */
+            workspace: "employee" | "management";
+            permissions_count: number;
+            member_count: number;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PermissionRole: components["schemas"]["PermissionRoleSummary"] & {
+            permissions: string[];
+            /** @description permission → self | current_shift_branch | selected_branches | all_branches (warehouse permissions: branch_warehouse | selected_warehouses) */
+            permission_scopes: {
+                [key: string]: string;
+            };
+            /** @description permission → branch ids (selected_branches) */
+            branch_scopes: {
+                [key: string]: number[];
+            };
+            /** @description permission → warehouse ids (selected_warehouses) */
+            warehouse_scopes: {
+                [key: string]: number[];
+            };
+            /** @description Whether the caller may edit / delete this role (no role above their own). */
+            manageable: boolean;
+            members: components["schemas"]["PersonRef"][];
+        };
+        PermissionRoleInput: {
+            permission_role: {
+                name?: string;
+                description?: string;
+                /** @enum {string} */
+                role_type?: "branch_manager" | "area_manager" | "accountant" | "employee";
+                /** @enum {string} */
+                workspace?: "employee" | "management";
+                permissions?: string[];
+                permission_scopes?: {
+                    [key: string]: string;
+                };
+                branch_scopes?: {
+                    [key: string]: number[];
+                };
+                warehouse_scopes?: {
+                    [key: string]: number[];
+                };
+            };
+        };
+        /** @description Operational fields of an audit entry that could not be written yet. The entry's payload is never returned. */
+        AuditFailure: {
+            id: number;
+            /** @enum {string} */
+            status: "pending" | "escalated" | "resolved";
+            action: string;
+            auditable_type: string;
+            auditable_id: number;
+            /** Format: date-time */
+            attempted_at: string;
+            attempts: number;
+            consecutive_failures: number;
+            last_error?: string | null;
+            /** @description Sanitized error details. */
+            last_error_details?: Record<string, never> | null;
+            /** Format: date-time */
+            last_attempt_at?: string | null;
+            /** Format: date-time */
+            next_attempt_at?: string | null;
+            /** Format: date-time */
+            escalated_at?: string | null;
+            /** Format: date-time */
+            resolved_at?: string | null;
+            audit_log_id?: number | null;
+        };
+        InventoryProduct: {
+            id: number;
+            name: string;
+            sku: string;
+            active: boolean;
+            track_inventory: boolean;
+            unit_of_measure: string;
+            /** @description Decimal string. */
+            measure_amount?: string | null;
+            brand?: {
+                id?: number;
+                name?: string;
+            } | null;
+            category?: {
+                id?: number;
+                name?: string;
+            } | null;
+            barcodes: {
+                barcode?: string;
+                primary?: boolean;
+            }[];
+            /** Format: date-time */
+            archived_at?: string | null;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        InventoryProductDetail: components["schemas"]["InventoryProduct"] & {
+            average_cost_price?: string;
+            last_purchase_price?: string | null;
+            stock_by_warehouse?: {
+                warehouse?: {
+                    id?: number;
+                    name?: string;
+                };
+                quantity?: string;
+            }[];
+            in_transit?: string;
+            on_hand?: string;
+            stock_value?: string;
+        };
+        InventoryWarehouse: {
+            id: number;
+            name: string;
+            description?: string | null;
+            status: string;
+            /** @enum {string|null} */
+            kind?: "central" | "branch" | "transit" | null;
+            location?: {
+                id?: number;
+                name?: string;
+            } | null;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        GoodsReceipt: {
+            id: number;
+            receipt_number: string;
+            /** Format: date */
+            received_on: string;
+            warehouse: {
+                id?: number;
+                name?: string;
+            };
+            supplier?: {
+                id?: number;
+                name?: string;
+            } | null;
+            /** @enum {string} */
+            status: "draft" | "confirmed";
+            /** @enum {string} */
+            approval_status: "draft" | "pending_approval" | "approved" | "rejected" | "cancelled";
+            /** @enum {string} */
+            receiving_status: "received" | "not_received" | "not_receivable" | "voided";
+            total_value: string;
+            settled_amount: string;
+            remaining_amount: string;
+            /** Format: date-time */
+            voided_at?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        GoodsReceiptDetail: components["schemas"]["GoodsReceipt"] & {
+            notes?: string | null;
+            funding_source_kind?: string;
+            purchase_request_id?: number | null;
+            /** @enum {string} */
+            financial_status?: "pending_settlement" | "partially_settled" | "settled";
+            created_by?: {
+                id?: number;
+                full_name?: string;
+            } | null;
+            decided_by?: {
+                id?: number;
+                full_name?: string;
+            } | null;
+            /** Format: date-time */
+            decided_at?: string | null;
+            rejection_reason?: string | null;
+            confirmed_by?: {
+                id?: number;
+                full_name?: string;
+            } | null;
+            /** Format: date-time */
+            confirmed_at?: string | null;
+            voided_by?: {
+                id?: number;
+                full_name?: string;
+            } | null;
+            void_reason?: string | null;
+            items?: {
+                id?: number;
+                product?: {
+                    id?: number;
+                    name?: string;
+                    sku?: string;
+                };
+                quantity?: string;
+                unit_of_measure?: string | null;
+                unit_cost?: string;
+                total_cost?: string;
+                entered_quantity?: string | null;
+                entered_unit_cost?: string | null;
+            }[];
+        };
+        StockIssue: {
+            id: number;
+            issue_number: string;
+            /** Format: date */
+            issued_on: string;
+            /** @enum {string} */
+            status: "draft" | "pending_approval" | "approved" | "rejected" | "issued" | "cancelled";
+            voided: boolean;
+            /** @enum {string} */
+            workflow: "standard" | "quick_issue";
+            warehouse: {
+                id?: number;
+                name?: string;
+            };
+            branch?: {
+                id?: number;
+                name?: string;
+            } | null;
+            issue_reason?: string | null;
+            cost_attribution?: string | null;
+            created_by?: {
+                id?: number;
+                full_name?: string;
+            } | null;
+            /** @description Posted cost once issued; before that an estimate at the current average cost. */
+            total_value: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        StockIssueDetail: components["schemas"]["StockIssue"] & {
+            notes?: string | null;
+            issue_reason_note?: string | null;
+            warehouse_source?: string;
+            submitted_by?: {
+                id?: number;
+                full_name?: string;
+            } | null;
+            /** Format: date-time */
+            submitted_at?: string | null;
+            approved_by?: {
+                id?: number;
+                full_name?: string;
+            } | null;
+            /** Format: date-time */
+            approved_at?: string | null;
+            rejected_by?: {
+                id?: number;
+                full_name?: string;
+            } | null;
+            /** Format: date-time */
+            rejected_at?: string | null;
+            rejection_reason?: string | null;
+            issued_by?: {
+                id?: number;
+                full_name?: string;
+            } | null;
+            /** Format: date-time */
+            issued_at?: string | null;
+            cancelled_by?: {
+                id?: number;
+                full_name?: string;
+            } | null;
+            /** Format: date-time */
+            cancelled_at?: string | null;
+            cancellation_reason?: string | null;
+            voided_by?: {
+                id?: number;
+                full_name?: string;
+            } | null;
+            /** Format: date-time */
+            voided_at?: string | null;
+            void_reason?: string | null;
+            items?: {
+                id?: number;
+                product?: {
+                    id?: number;
+                    name?: string;
+                    sku?: string;
+                };
+                quantity?: string;
+                unit_of_measure?: string | null;
+                entered_quantity?: string | null;
+                /** @description null when the product has no cost history */
+                unit_cost?: string | null;
+                total_cost?: string | null;
+            }[];
+            /** @description Present while the issue can still be approved or confirmed. */
+            availability?: {
+                product?: {
+                    id?: number;
+                    name?: string;
+                };
+                requested?: string;
+                on_hand?: string;
+                reserved?: string;
+                available?: string;
+                shortfall?: boolean;
+            }[] | null;
+        };
         StandardSuccess: {
             /** @constant */
             success: true;
@@ -1995,12 +3249,39 @@ export interface components {
             };
             request_id: string;
         };
+        /** @description A one-time-code challenge. Never contains a code. Phone codes go by WhatsApp by default and fall back to SMS automatically on a definitive WhatsApp failure (same challenge, no resend consumed). Anonymous flows (account activation) never disclose delivery progress: delivery_state is always "queued" and delivery_channel equals channel. */
+        OtpChallengeData: {
+            /** @description Signed */
+            challenge_token: string;
+            /**
+             * @description Channel the challenge was started (or last resent) on.
+             * @enum {string}
+             */
+            channel: "sms" | "whatsapp" | "email";
+            /**
+             * @description Channel the current code was (or is being) delivered on; sms after a WhatsApp fallback.
+             * @enum {string}
+             */
+            delivery_channel: "sms" | "whatsapp" | "email";
+            /**
+             * @description queued — being sent; submitted — accepted by the provider; delivered — the provider confirmed delivery; failed — no channel could deliver the code (no code is valid; resend after the cooldown).
+             * @enum {string}
+             */
+            delivery_state: "queued" | "submitted" | "delivered" | "failed";
+            /** @description Masked destination. */
+            destination_hint: string;
+            /** Format: date-time */
+            expires_at: string | null;
+            /** Format: date-time */
+            resend_available_at: string;
+            resends_remaining: number;
+        };
         StandardError: {
             /** @constant */
             success: false;
             error: {
                 /** @enum {string} */
-                code: "bad_request" | "unauthenticated" | "forbidden" | "not_found" | "conflict" | "validation_failed" | "business_rule_violation" | "rate_limited" | "internal_error";
+                code: "bad_request" | "unauthenticated" | "forbidden" | "not_found" | "conflict" | "validation_failed" | "business_rule_violation" | "rate_limited" | "internal_error" | "service_unavailable";
                 message: string;
                 details: {
                     field?: string;
@@ -2315,13 +3596,15 @@ export interface components {
                 "application/json": components["schemas"]["StandardError"];
             };
         };
-        /** @description One-time code requested (standard envelope). data — challenge_token (signed, purpose-scoped, 30 min), channel, destination_hint (masked), expires_at, resend_available_at, resends_remaining. Never a code. */
+        /** @description One-time code requested (standard envelope; data is an OtpChallengeData). Never a code. */
         OtpChallenge: {
             headers: {
                 [name: string]: unknown;
             };
             content: {
-                "application/json": components["schemas"]["StandardSuccess"];
+                "application/json": components["schemas"]["StandardSuccess"] & {
+                    data?: components["schemas"]["OtpChallengeData"];
+                };
             };
         };
     };
@@ -2385,7 +3668,7 @@ export interface operations {
                     "application/json": components["schemas"]["LegacyError"];
                 };
             };
-            /** @description Browser request without a valid CSRF token for its session. */
+            /** @description Browser request without a valid CSRF token for its session (LegacyError) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2465,8 +3748,11 @@ export interface operations {
                     last_name: string;
                     phone_number?: string;
                     email?: string;
-                    /** @enum {string} */
-                    channel: "sms" | "whatsapp" | "email";
+                    /**
+                     * @description Optional. Omitted — phone: WhatsApp (SMS when WhatsApp is unavailable), email: email. whatsapp — WhatsApp, or SMS when WhatsApp is unavailable. sms / email — that channel only.
+                     * @enum {string}
+                     */
+                    channel?: "sms" | "whatsapp" | "email";
                     captcha_token?: string;
                 };
             };
@@ -2533,8 +3819,11 @@ export interface operations {
                 "application/json": {
                     /** @description Phone number or email. */
                     identifier: string;
-                    /** @enum {string} */
-                    channel: "sms" | "whatsapp" | "email";
+                    /**
+                     * @description Optional. Omitted — phone: WhatsApp (SMS when WhatsApp is unavailable), email: email. whatsapp — WhatsApp, or SMS when WhatsApp is unavailable. sms / email — that channel only.
+                     * @enum {string}
+                     */
+                    channel?: "sms" | "whatsapp" | "email";
                     captcha_token?: string;
                 };
             };
@@ -3610,8 +4899,11 @@ export interface operations {
                     kind: "phone_number" | "email";
                     new_value: string;
                     current_password: string;
-                    /** @enum {string} */
-                    channel: "sms" | "whatsapp" | "email";
+                    /**
+                     * @description Optional. Omitted — phone: WhatsApp (SMS when WhatsApp is unavailable), email: email. whatsapp — WhatsApp, or SMS when WhatsApp is unavailable. sms / email — that channel only.
+                     * @enum {string}
+                     */
+                    channel?: "sms" | "whatsapp" | "email";
                 };
             };
         };
@@ -3679,8 +4971,11 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     kind: "phone_number" | "email";
-                    /** @enum {string} */
-                    channel: "sms" | "whatsapp" | "email";
+                    /**
+                     * @description Optional. Omitted — phone: WhatsApp (SMS when WhatsApp is unavailable), email: email. whatsapp — WhatsApp, or SMS when WhatsApp is unavailable. sms / email — that channel only.
+                     * @enum {string}
+                     */
+                    channel?: "sms" | "whatsapp" | "email";
                 };
             };
         };
@@ -3762,6 +5057,7 @@ export interface operations {
         responses: {
             201: components["responses"]["StandardOk"];
             401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
             429: components["responses"]["StandardFailure"];
         };
     };
@@ -3796,6 +5092,260 @@ export interface operations {
         responses: {
             200: components["responses"]["StandardOk"];
             401: components["responses"]["StandardFailure"];
+        };
+    };
+    startEmailOtpSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                    captcha_token?: string;
+                };
+            };
+        };
+        responses: {
+            202: components["responses"]["OtpChallenge"];
+            400: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+            429: components["responses"]["StandardFailure"];
+        };
+    };
+    resendEmailOtpSignInCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    challenge_token: string;
+                };
+            };
+        };
+        responses: {
+            202: components["responses"]["OtpChallenge"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+            429: components["responses"]["StandardFailure"];
+        };
+    };
+    loginWithEmailOtpSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    challenge_token: string;
+                    /** @description 6 digits (Arabic-Indic digits accepted). */
+                    otp_code: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["StandardOk"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+            429: components["responses"]["StandardFailure"];
+        };
+    };
+    createApiTokensWithEmailOtp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    challenge_token: string;
+                    otp_code: string;
+                    device?: {
+                        name?: string;
+                        /** @enum {string} */
+                        platform?: "ios" | "android" | "web" | "other";
+                        app_version?: string;
+                        install_id?: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            201: components["responses"]["StandardOk"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+            429: components["responses"]["StandardFailure"];
+        };
+    };
+    createGoogleSignInNonce: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    purpose: "sign_in" | "link";
+                };
+            };
+        };
+        responses: {
+            /** @description Nonce issued. data = { nonce, purpose, expires_at }. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"];
+                };
+            };
+            400: components["responses"]["StandardFailure"];
+            401: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            429: components["responses"]["StandardFailure"];
+        };
+    };
+    loginWithGoogleSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Google ID token (JWT). Never an access token. */
+                    id_token: string;
+                    /** @description The nonce from POST /api/v1/auth/google/nonce (purpose sign_in). */
+                    nonce: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["StandardOk"];
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            409: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+            429: components["responses"]["StandardFailure"];
+            503: components["responses"]["StandardFailure"];
+        };
+    };
+    createApiTokensWithGoogle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id_token: string;
+                    nonce: string;
+                    device?: {
+                        name?: string;
+                        /** @enum {string} */
+                        platform?: "ios" | "android" | "web" | "other";
+                        app_version?: string;
+                        install_id?: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            201: components["responses"]["StandardOk"];
+            401: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            409: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+            429: components["responses"]["StandardFailure"];
+            503: components["responses"]["StandardFailure"];
+        };
+    };
+    listMyExternalIdentities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["StandardOk"];
+            401: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+        };
+    };
+    linkMyGoogleAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id_token: string;
+                    /** @description From POST /api/v1/auth/google/nonce with purpose link. */
+                    nonce: string;
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            201: components["responses"]["StandardOk"];
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            409: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+            429: components["responses"]["StandardFailure"];
+            503: components["responses"]["StandardFailure"];
+        };
+    };
+    unlinkMyGoogleAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["StandardOk"];
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+            429: components["responses"]["StandardFailure"];
         };
     };
     listApiSessions: {
@@ -5519,6 +7069,1789 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listSalaryPaymentHolds: {
+        parameters: {
+            query?: {
+                /** @description 1-based page. Sending page or per_page enables pagination. */
+                page?: components["parameters"]["Page"];
+                /** @description Page size (default 25, capped at 100). */
+                per_page?: components["parameters"]["PerPage"];
+                /** @description Default active. */
+                status?: "active" | "released" | "all";
+                user_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Holds, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["SalaryPaymentHold"][];
+                    };
+                };
+            };
+            400: components["responses"]["StandardFailure"];
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+        };
+    };
+    createSalaryPaymentHold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    salary_payment_hold: {
+                        user_id: number;
+                        reason: string;
+                        /** Format: date */
+                        effective_from: string;
+                        notes?: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The hold. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["SalaryPaymentHold"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+        };
+    };
+    releaseSalaryPaymentHold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    release_reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The released hold. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["SalaryPaymentHold"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+        };
+    };
+    exportPayrollBankTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payroll_period_id: components["parameters"]["PayrollPeriodId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV file (Content-Disposition attachment; Cache-Control private, no-store). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listInventoryProducts: {
+        parameters: {
+            query?: {
+                /** @description 1-based page. Sending page or per_page enables pagination. */
+                page?: components["parameters"]["Page"];
+                /** @description Page size (default 25, capped at 100). */
+                per_page?: components["parameters"]["PerPage"];
+                /** @description Default active. */
+                status?: "active" | "archived" | "all";
+                warehouse_id?: number;
+                brand_id?: number;
+                category_id?: number;
+                /** @description Name */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Products. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: (components["schemas"]["InventoryProduct"] & {
+                            /** @description Decimal string in the warehouse context. */
+                            on_hand?: string;
+                        })[];
+                    };
+                };
+            };
+            400: components["responses"]["StandardFailure"];
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+        };
+    };
+    getInventoryProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The product. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["InventoryProductDetail"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+        };
+    };
+    listInventoryBrands: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Brands by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: {
+                            id?: number;
+                            name?: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+        };
+    };
+    listInventoryProductCategories: {
+        parameters: {
+            query?: {
+                /** @description Default false (active only). */
+                include_inactive?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Categories by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: {
+                            id?: number;
+                            name?: string;
+                            description?: string | null;
+                            active?: boolean;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+        };
+    };
+    listInventoryWarehouses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Warehouses by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["InventoryWarehouse"][];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+        };
+    };
+    getInventoryWarehouse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The warehouse. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["InventoryWarehouse"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+        };
+    };
+    getInventoryCurrentStockReport: {
+        parameters: {
+            query?: {
+                warehouse_id?: number;
+                stock_status?: "in_stock" | "out_of_stock";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rows by product name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: {
+                            product?: {
+                                id?: number;
+                                name?: string;
+                                sku?: string;
+                            };
+                            on_hand?: string;
+                            last_cost?: string | null;
+                            unit_cost?: string | null;
+                            stock_value?: string;
+                        }[];
+                        meta?: {
+                            total_value?: string;
+                            out_of_stock_count?: number;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["StandardFailure"];
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+        };
+    };
+    listGoodsReceipts: {
+        parameters: {
+            query?: {
+                /** @description 1-based page. Sending page or per_page enables pagination. */
+                page?: components["parameters"]["Page"];
+                /** @description Page size (default 25, capped at 100). */
+                per_page?: components["parameters"]["PerPage"];
+                warehouse_id?: number;
+                supplier_id?: number;
+                approval_status?: "draft" | "pending_approval" | "approved" | "rejected" | "cancelled";
+                receiving_status?: "received" | "not_received" | "not_receivable" | "voided";
+                date_from?: string;
+                date_to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Receipts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["GoodsReceipt"][];
+                    };
+                };
+            };
+            400: components["responses"]["StandardFailure"];
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+        };
+    };
+    createGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    goods_receipt: {
+                        warehouse_id?: number;
+                        supplier_id?: number;
+                        /** Format: date */
+                        received_on?: string;
+                        notes?: string;
+                        /** @description e.g. supplier_credit or employee_custody (the caller's own custody account) */
+                        funding_source_kind?: string;
+                        /** @description A request the caller may receive against */
+                        purchase_request_id?: number;
+                        items_attributes?: {
+                            id?: number;
+                            product_id?: number;
+                            quantity?: string;
+                            unit_cost?: string;
+                            purchase_request_item_id?: number;
+                            _destroy?: boolean;
+                        }[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The receipt. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["GoodsReceiptDetail"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+        };
+    };
+    getGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The receipt. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["GoodsReceiptDetail"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+        };
+    };
+    updateGoodsReceiptViaPut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    goods_receipt: {
+                        warehouse_id?: number;
+                        supplier_id?: number;
+                        /** Format: date */
+                        received_on?: string;
+                        notes?: string;
+                        /** @description e.g. supplier_credit or employee_custody (the caller's own custody account) */
+                        funding_source_kind?: string;
+                        /** @description A request the caller may receive against */
+                        purchase_request_id?: number;
+                        items_attributes?: {
+                            id?: number;
+                            product_id?: number;
+                            quantity?: string;
+                            unit_cost?: string;
+                            purchase_request_item_id?: number;
+                            _destroy?: boolean;
+                        }[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The receipt. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["GoodsReceiptDetail"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+        };
+    };
+    updateGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    goods_receipt: {
+                        warehouse_id?: number;
+                        supplier_id?: number;
+                        /** Format: date */
+                        received_on?: string;
+                        notes?: string;
+                        /** @description e.g. supplier_credit or employee_custody (the caller's own custody account) */
+                        funding_source_kind?: string;
+                        /** @description A request the caller may receive against */
+                        purchase_request_id?: number;
+                        items_attributes?: {
+                            id?: number;
+                            product_id?: number;
+                            quantity?: string;
+                            unit_cost?: string;
+                            purchase_request_item_id?: number;
+                            _destroy?: boolean;
+                        }[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The receipt. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["GoodsReceiptDetail"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+        };
+    };
+    submitGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The receipt after the transition. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["GoodsReceiptDetail"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+        };
+    };
+    approveGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The receipt after the transition. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["GoodsReceiptDetail"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+        };
+    };
+    rejectGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    rejection_reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The receipt after the transition. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["GoodsReceiptDetail"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+        };
+    };
+    confirmGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The receipt after the transition. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["GoodsReceiptDetail"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+        };
+    };
+    voidGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    void_reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The receipt after the transition. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["GoodsReceiptDetail"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+        };
+    };
+    cancelGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    cancellation_reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The receipt after the transition. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["GoodsReceiptDetail"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+        };
+    };
+    listStockIssues: {
+        parameters: {
+            query?: {
+                /** @description 1-based page. Sending page or per_page enables pagination. */
+                page?: components["parameters"]["Page"];
+                /** @description Page size (default 25, capped at 100). */
+                per_page?: components["parameters"]["PerPage"];
+                warehouse_id?: number;
+                branch_id?: number;
+                workflow_status?: "draft" | "pending_approval" | "approved" | "rejected" | "issued" | "cancelled";
+                status?: "active" | "voided";
+                created_by_id?: number;
+                approved_by_id?: number;
+                issued_by_id?: number;
+                from?: string;
+                to?: string;
+                /** @description Issue number, branch, warehouse, or a product SKU / name. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Issues. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["StockIssue"][];
+                    };
+                };
+            };
+            400: components["responses"]["StandardFailure"];
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+        };
+    };
+    getStockIssue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The issue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["StockIssueDetail"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+        };
+    };
+    listAuditFailures: {
+        parameters: {
+            query?: {
+                /** @description 1-based page. Sending page or per_page enables pagination. */
+                page?: components["parameters"]["Page"];
+                /** @description Page size (default 25, capped at 100). */
+                per_page?: components["parameters"]["PerPage"];
+                /** @description Default open (unresolved). */
+                status?: "open" | "escalated" | "resolved";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["AuditFailure"][];
+                        meta?: {
+                            counts?: {
+                                open?: number;
+                                escalated?: number;
+                                resolved?: number;
+                            };
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["StandardFailure"];
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+        };
+    };
+    getAuditFailure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["AuditFailure"] & {
+                            attempt_records?: {
+                                kind?: string;
+                                result?: string;
+                                /** Format: date-time */
+                                started_at?: string;
+                                /** Format: date-time */
+                                finished_at?: string;
+                                error_class?: string | null;
+                                error_details?: Record<string, never>;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+        };
+    };
+    listPermissionRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Roles by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["PermissionRoleSummary"][];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+        };
+    };
+    createPermissionRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PermissionRoleInput"];
+            };
+        };
+        responses: {
+            /** @description The role. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["PermissionRole"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+        };
+    };
+    getPermissionCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The catalogue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: {
+                            groups?: {
+                                key?: string;
+                                permissions?: string[];
+                            }[];
+                            dependencies?: {
+                                [key: string]: string[];
+                            };
+                            branch_scopable_permissions?: string[];
+                            warehouse_scopable_permissions?: string[];
+                            optional_warehouse_scope_permissions?: string[];
+                            scope_options?: {
+                                [key: string]: string[];
+                            };
+                            role_types?: string[];
+                            workspaces?: string[];
+                            grantable_permissions?: string[];
+                            /** @description all_branches is granted by the owner only. */
+                            all_branches_grantable?: boolean;
+                            branch_options?: {
+                                id?: number;
+                                name?: string;
+                                active?: boolean;
+                                grantable_for?: string[];
+                            }[];
+                            warehouse_options?: {
+                                id?: number;
+                                name?: string;
+                                context?: string;
+                                active?: boolean;
+                                grantable_for?: string[];
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+        };
+    };
+    getPermissionRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The role. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["PermissionRole"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+        };
+    };
+    updatePermissionRoleViaPut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PermissionRoleInput"];
+            };
+        };
+        responses: {
+            /** @description The role. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["PermissionRole"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+        };
+    };
+    deletePermissionRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["StandardOk"];
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            409: components["responses"]["StandardFailure"];
+        };
+    };
+    updatePermissionRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PermissionRoleInput"];
+            };
+        };
+        responses: {
+            /** @description The role. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["PermissionRole"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+        };
+    };
+    assignPermissionRoleUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    user_id: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The member's new role. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: {
+                            user?: {
+                                id?: number;
+                                full_name?: string;
+                                permission_role_id?: number | null;
+                            };
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["StandardFailure"];
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+        };
+    };
+    removePermissionRoleUser: {
+        parameters: {
+            query: {
+                user_id: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member's new role. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: {
+                            user?: {
+                                id?: number;
+                                full_name?: string;
+                                permission_role_id?: number | null;
+                            };
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["StandardFailure"];
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+        };
+    };
+    listPerformanceReviews: {
+        parameters: {
+            query?: {
+                /** @description 1-based page. Sending page or per_page enables pagination. */
+                page?: components["parameters"]["Page"];
+                /** @description Page size (default 25, capped at 100). */
+                per_page?: components["parameters"]["PerPage"];
+                "filter[status]"?: "draft" | "submitted" | "finalized";
+                "filter[employee_id]"?: number;
+                "filter[reviewer_id]"?: number;
+                "filter[department_id]"?: number;
+                "filter[branch_id]"?: number;
+                "filter[review_year]"?: number;
+                "filter[review_month]"?: number;
+                sort?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reviews. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["PerformanceReview"][];
+                    };
+                };
+            };
+            400: components["responses"]["StandardFailure"];
+            401: components["responses"]["StandardFailure"];
+        };
+    };
+    createPerformanceReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    performance_review: {
+                        employee_id?: number;
+                        department_id?: number;
+                        review_year?: number;
+                        review_month?: number;
+                        review_period?: string;
+                        notes?: string;
+                        performance_review_scores_attributes?: {
+                            id?: number;
+                            evaluation_criterion_id?: number;
+                            score?: number;
+                            _destroy?: boolean;
+                        }[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The review. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["PerformanceReviewDetail"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+        };
+    };
+    listReviewableEmployees: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Employees. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: {
+                            id?: number;
+                            full_name?: string;
+                            department_id?: number | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+        };
+    };
+    getPerformanceReviewComposer: {
+        parameters: {
+            query: {
+                employee_id: number;
+                review_year: number;
+                review_month: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sheet (template false = the department has no active template). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: {
+                            employee_id?: number;
+                            department_id?: number | null;
+                            template?: boolean;
+                            criteria?: {
+                                criterion?: {
+                                    id?: number;
+                                    name?: string;
+                                };
+                                observations?: {
+                                    positive?: number;
+                                    negative?: number;
+                                    neutral?: number;
+                                };
+                            }[];
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["StandardFailure"];
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+        };
+    };
+    getPerformanceReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The review. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["PerformanceReviewDetail"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+        };
+    };
+    updatePerformanceReviewViaPut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    performance_review: {
+                        employee_id?: number;
+                        department_id?: number;
+                        review_year?: number;
+                        review_month?: number;
+                        review_period?: string;
+                        notes?: string;
+                        performance_review_scores_attributes?: {
+                            id?: number;
+                            evaluation_criterion_id?: number;
+                            score?: number;
+                            _destroy?: boolean;
+                        }[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The review. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["PerformanceReviewDetail"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+        };
+    };
+    deletePerformanceReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["StandardOk"];
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+        };
+    };
+    updatePerformanceReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    performance_review: {
+                        employee_id?: number;
+                        department_id?: number;
+                        review_year?: number;
+                        review_month?: number;
+                        review_period?: string;
+                        notes?: string;
+                        performance_review_scores_attributes?: {
+                            id?: number;
+                            evaluation_criterion_id?: number;
+                            score?: number;
+                            _destroy?: boolean;
+                        }[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The review. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["PerformanceReviewDetail"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+        };
+    };
+    submitPerformanceReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The review. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["PerformanceReviewDetail"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+        };
+    };
+    finalizePerformanceReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The review. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["PerformanceReviewDetail"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+        };
+    };
+    listPerformanceObservations: {
+        parameters: {
+            query?: {
+                /** @description 1-based page. Sending page or per_page enables pagination. */
+                page?: components["parameters"]["Page"];
+                /** @description Page size (default 25, capped at 100). */
+                per_page?: components["parameters"]["PerPage"];
+                "filter[employee_id]"?: number;
+                "filter[observed_by_id]"?: number;
+                "filter[evaluation_criterion_id]"?: number;
+                "filter[observation_type]"?: "positive" | "negative" | "neutral";
+                "filter[observed_from]"?: string;
+                "filter[observed_to]"?: string;
+                sort?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Observations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["PerformanceObservation"][];
+                    };
+                };
+            };
+            400: components["responses"]["StandardFailure"];
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+        };
+    };
+    createPerformanceObservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    performance_observation: {
+                        employee_id?: number;
+                        evaluation_criterion_id?: number;
+                        /** Format: date */
+                        observation_date?: string;
+                        /** @enum {string} */
+                        observation_type?: "positive" | "negative" | "neutral";
+                        note?: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The observation. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["PerformanceObservation"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+        };
+    };
+    listPerformanceObservationCriteria: {
+        parameters: {
+            query: {
+                employee_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The employee's department and its active criteria (empty when the department has no active template). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: {
+                            employee_id?: number;
+                            department?: {
+                                id?: number;
+                                name?: string;
+                            } | null;
+                            criteria?: {
+                                id?: number;
+                                name?: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+        };
+    };
+    getPerformanceObservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The observation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["PerformanceObservation"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+        };
+    };
+    updatePerformanceObservationViaPut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    performance_observation: {
+                        employee_id?: number;
+                        evaluation_criterion_id?: number;
+                        /** Format: date */
+                        observation_date?: string;
+                        /** @enum {string} */
+                        observation_type?: "positive" | "negative" | "neutral";
+                        note?: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The observation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["PerformanceObservation"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+        };
+    };
+    deletePerformanceObservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["StandardOk"];
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
+        };
+    };
+    updatePerformanceObservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    performance_observation: {
+                        employee_id?: number;
+                        evaluation_criterion_id?: number;
+                        /** Format: date */
+                        observation_date?: string;
+                        /** @enum {string} */
+                        observation_type?: "positive" | "negative" | "neutral";
+                        note?: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The observation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardSuccess"] & {
+                        data?: components["schemas"]["PerformanceObservation"];
+                    };
+                };
+            };
+            401: components["responses"]["StandardFailure"];
+            403: components["responses"]["StandardFailure"];
+            404: components["responses"]["StandardFailure"];
+            422: components["responses"]["StandardFailure"];
         };
     };
     approvePayrollLineItem: {

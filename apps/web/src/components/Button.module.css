@@ -1,10 +1,14 @@
 .button {
+  /* Positioning context for an icon pinned to the inline end (the auth screens' "Continue →"). */
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--layout-space-2);
+  text-align: center;
   min-block-size: var(--layout-control-height);
-  padding-block: 0;
+  /* Room above and below if a label wraps (long translations, 200% zoom); a one-line button keeps its height. */
+  padding-block: var(--layout-space-2);
   padding-inline: var(--layout-space-4);
   border: var(--layout-border-width) solid transparent;
   border-radius: var(--layout-radius-control);

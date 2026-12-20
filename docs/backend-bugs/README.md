@@ -53,7 +53,8 @@ A `BB` report moves from Suspected to Confirmed only with a reproduction. IDs ar
 
 ## Index
 
-Pinned contract: Work Pulse `c59055c0a27f3abce432bc0955e86ea8706cb759`.
+Pinned contract: Work Pulse `0237bbfb7e5f8993ec21abd6b9f671ac6cfb6580` (from 2026-12-18, FD-34; before that
+`c59055c0a27f3abce432bc0955e86ea8706cb759`, which the earlier reports cite).
 
 ### Confirmed backend bugs
 
@@ -82,6 +83,7 @@ Pinned contract: Work Pulse `c59055c0a27f3abce432bc0955e86ea8706cb759`.
 | [CG-009](CG-009-phone-login-formats-undocumented.md) | Accepted phone formats are undocumented, and only Egyptian mobiles match across formats | Medium | Open, awaiting owner review; confirmed at runtime for Egypt |
 | [CG-010](CG-010-otp-failure-reasons-partly-undocumented.md) | One-time-code failure reasons are only partly in the contract | Low | Open, awaiting owner review; partly confirmed at runtime |
 | [CG-011](CG-011-no-api-for-phone-first-otp-sign-in.md) | No API for phone-first sign-in with one-time-code verification and account resolution | High | Open, waiting for Work Pulse (spec written) |
+| [CG-012](CG-012-account-outcome-next-steps-untyped.md) | Account outcomes' `next_steps` are described in prose but missing from the error schema | Low | Open, awaiting owner review |
 
 ### Frontend bugs (reclassified from a backend report)
 

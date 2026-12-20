@@ -26,6 +26,12 @@ export interface OtpChallenge {
   destinationHint: string | null;
   /** When the next resend is allowed. Null when absent or unreadable. */
   resendAvailableAt: Date | null;
+  /** When the current code stops working. Null when absent or unreadable. */
+  expiresAt: Date | null;
+  /** Resends left (0–3). Null when absent or unreadable. */
+  resendsRemaining: number | null;
+  /** delivery_state "failed": no channel could deliver this code, so none is valid. */
+  deliveryFailed: boolean;
 }
 
 function broken(success: ApiSuccess<unknown>): ApiError {
@@ -52,6 +58,10 @@ function optionalDate(value: unknown): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+function optionalCount(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
+}
+
 /** Reads an OtpChallenge body; only challenge_token is required to continue. */
 export function readChallenge(success: ApiSuccess<unknown>): OtpChallenge {
   const data = record(success.data);
@@ -61,6 +71,9 @@ export function readChallenge(success: ApiSuccess<unknown>): OtpChallenge {
     challengeToken,
     destinationHint: optionalString(data["destination_hint"]),
     resendAvailableAt: optionalDate(data["resend_available_at"]),
+    expiresAt: optionalDate(data["expires_at"]),
+    resendsRemaining: optionalCount(data["resends_remaining"]),
+    deliveryFailed: data["delivery_state"] === "failed",
   };
 }
 

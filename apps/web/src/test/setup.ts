@@ -1,5 +1,6 @@
 import { cleanup } from "@testing-library/react";
-import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
+import { resetEmailCodeAvailability } from "../screens/SignInScreen";
 import { resetBackend, server } from "./backend";
 
 beforeAll(() => {
@@ -8,13 +9,18 @@ beforeAll(() => {
   window.scrollTo = () => {};
 });
 beforeEach(() => {
+  // A developer's apps/web/.env.local must not change what the tests see: no Google client ID
+  // unless a test sets one (googleSignIn.test.tsx does).
+  vi.stubEnv("VITE_GOOGLE_CLIENT_ID", "");
   resetBackend();
+  resetEmailCodeAvailability();
   window.localStorage.clear();
   document.documentElement.removeAttribute("lang");
   document.documentElement.removeAttribute("dir");
 });
 afterEach(() => {
   cleanup();
+  vi.unstubAllEnvs();
   server.resetHandlers();
 });
 afterAll(() => server.close());

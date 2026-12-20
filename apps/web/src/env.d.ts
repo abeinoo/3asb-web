@@ -15,9 +15,12 @@ declare module "*.svg?raw" {
   const markup: string;
   export default markup;
 }
-/** The one Vite env flag the app reads: true in development and tests, false in a production build. */
+/** The Vite env values the app reads. */
 interface ImportMetaEnv {
+  /** True in development and tests, false in a production build. */
   readonly DEV: boolean;
+  /** Google OAuth web client ID for Google Sign-In; unset hides the option (auth/google/config.ts). */
+  readonly VITE_GOOGLE_CLIENT_ID?: string;
 }
 interface ImportMeta {
   readonly env: ImportMetaEnv;

@@ -13,6 +13,7 @@ import {
   otpChallenge,
   standardError,
   standardSuccess,
+  TEST_GOOGLE_ID_TOKEN,
   TEST_INVITE_TOKEN,
   TEST_LOGIN,
   TEST_OTP_CODE,
@@ -30,9 +31,52 @@ export interface FakeBackend {
   writeTokens: (string | null)[];
   /** The JSON body of each write, keyed "METHOD /path", latest last. */
   bodies: { route: string; body: unknown }[];
+  /** Google Sign-In on this server; off, every Google endpoint answers 404 (G-6). */
+  googleEnabled: boolean;
+  /** Nonces issued, their purpose, and whether each has been used (single-use, as in Work Pulse). */
+  googleNonces: Map<string, { used: boolean; purpose?: "sign_in" | "link" }>;
+  /**
+   * What Work Pulse decides after a VALID Google token (authentication_modernization.md §5–6):
+   * "linked" (an existing link), "auto_link" (first sign-in, linked now), an account outcome,
+   * or a google.* refusal.
+   */
+  googleAccount: "linked" | "auto_link" | AccountState | "email_unverified" | "identity_conflict" | "unavailable";
+  /** Email one-time-code sign-in on this server (config/authentication.yml email_otp); off → 404. */
+  emailOtpEnabled: boolean;
+  /** The account state behind each proven address; an address not listed has no account. */
+  emailAccounts: Map<string, "ok" | AccountState>;
+  /** Live email sign-in challenges by token. */
+  emailChallenges: Map<string, EmailChallenge>;
+  /** Waits before the 1st, 2nd and 3rd resend, in seconds (Work Pulse: 60, 120, 300). */
+  emailCooldowns: [number, number, number];
 }
 
-export const backend: FakeBackend = { signedIn: false, me: meContext(), csrfToken: "T0", log: [], writeTokens: [], bodies: [] };
+export type AccountState = "no_account" | "account_inactive" | "account_pending_activation" | "account_unavailable";
+
+export interface EmailChallenge {
+  email: string;
+  resends: number;
+  attempts: number;
+  consumed: boolean;
+  expiresAt: number;
+  resendAvailableAt: number;
+}
+
+export const backend: FakeBackend = {
+  signedIn: false,
+  me: meContext(),
+  csrfToken: "T0",
+  log: [],
+  writeTokens: [],
+  bodies: [],
+  googleEnabled: true,
+  googleNonces: new Map(),
+  googleAccount: "linked",
+  emailOtpEnabled: true,
+  emailAccounts: new Map([[TEST_LOGIN, "ok"]]),
+  emailChallenges: new Map(),
+  emailCooldowns: [60, 120, 300],
+};
 
 let rotation = 0;
 function rotate(): void {
@@ -48,6 +92,13 @@ export function resetBackend(state: Partial<Pick<FakeBackend, "signedIn" | "me">
   backend.log = [];
   backend.writeTokens = [];
   backend.bodies = [];
+  backend.googleEnabled = true;
+  backend.googleNonces = new Map();
+  backend.googleAccount = "linked";
+  backend.emailOtpEnabled = true;
+  backend.emailAccounts = new Map([[TEST_LOGIN, "ok"]]);
+  backend.emailChallenges = new Map();
+  backend.emailCooldowns = [60, 120, 300];
 }
 
 const csrfOk = (request: Request) => {
@@ -86,6 +137,8 @@ export const handlers = [
     return HttpResponse.json({ success: true, data: {} });
   }),
   ...onboardingHandlers(),
+  ...googleHandlers(),
+  ...emailOtpHandlers(),
 ];
 
 /** A standard-envelope write with CSRF, logging and the body recorded. */
@@ -143,6 +196,172 @@ function onboardingHandlers() {
   ];
 }
 
+/**
+ * Google Sign-In as docs/api/google-sign-in-integration.md describes it: 404 while
+ * off; a single-use sign-in nonce; CSRF on both writes; one opaque 401 for every
+ * refusal; on success the session starts, the CSRF token rotates, and data.user is
+ * the /auth/login payload. The real ID-token verification is Work Pulse's; here only
+ * TEST_GOOGLE_ID_TOKEN stands for "a valid token of a linked account".
+ */
+function googleHandlers() {
+  const off = () => HttpResponse.json(standardError("not_found", "req-404"), { status: 404 });
+  return [
+    write("/api/v1/auth/google/nonce", (body) => {
+      if (!backend.googleEnabled) return off();
+      const purpose = body["purpose"];
+      if (purpose !== "sign_in" && purpose !== "link") return HttpResponse.json(standardError("bad_request", "req-400"), { status: 400 });
+      // A link nonce needs the session and is bound to its user.
+      if (purpose === "link" && !backend.signedIn) return HttpResponse.json(standardError("unauthenticated", "req-401"), { status: 401 });
+      const nonce = `synthetic-${purpose === "link" ? "link-" : ""}nonce-${backend.googleNonces.size + 1}`;
+      backend.googleNonces.set(nonce, { used: false, purpose });
+      const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
+      return HttpResponse.json(standardSuccess({ nonce, purpose, expires_at: expiresAt }, "req-nonce"), { status: 201 });
+    }),
+    write("/api/v1/auth/google/session", (body) => {
+      if (!backend.googleEnabled) return off();
+      // As SignIn#call: the nonce must be live and unused, and it is consumed only once the token verifies.
+      const nonce = backend.googleNonces.get(String(body["nonce"]));
+      const verified = nonce !== undefined && !nonce.used && body["id_token"] === TEST_GOOGLE_ID_TOKEN;
+      if (verified) nonce.used = true;
+      if (!verified) {
+        return HttpResponse.json(
+          { ...standardError("unauthenticated", "req-401"), error: { code: "unauthenticated", message: "Invalid credentials", details: [] } },
+          { status: 401 },
+        );
+      }
+      // After a valid token Work Pulse decides; only "linked" and "auto_link" sign in (no code either way).
+      const decision = backend.googleAccount;
+      if (decision === "email_unverified") return googleFailure("business_rule_violation", "email_unverified", 422);
+      if (decision === "identity_conflict") return googleFailure("conflict", "identity_conflict", 409);
+      if (decision === "unavailable") {
+        return HttpResponse.json(standardError("service_unavailable", "req-503", [{ code: "google.unavailable" }]), {
+          status: 503,
+          headers: { "Retry-After": "30" },
+        });
+      }
+      if (decision !== "linked" && decision !== "auto_link") return accountOutcomeResponse(decision);
+      backend.signedIn = true;
+      rotate(); // the token rotates at sign-in, as for the password login
+      return HttpResponse.json(standardSuccess({ user: loginUser().data }, "req-google"));
+    }),
+  ];
+}
+
+const googleFailure = (code: "business_rule_violation" | "conflict" | "not_found", reason: string, status: number) =>
+  HttpResponse.json(standardError(code, `req-${reason}`, [{ code: `google.${reason}` }]), { status });
+
 export { otpFailure };
 
 export const server = setupServer(...handlers);
+
+/** Work Pulse's AccountOutcomes::NEXT_STEPS, as sent in details[0].next_steps. */
+const NEXT_STEPS: Record<AccountState, { action: string; available?: boolean; requires?: string }[]> = {
+  no_account: [
+    { action: "join_workspace", available: true, requires: "registration_link" },
+    { action: "create_workspace", available: false },
+  ],
+  account_pending_activation: [{ action: "activate_account", available: true }],
+  account_inactive: [{ action: "contact_administrator", available: true }],
+  account_unavailable: [{ action: "contact_administrator", available: true }],
+};
+
+function accountOutcomeResponse(state: AccountState) {
+  const body = standardError("business_rule_violation", `req-${state}`, [{ code: `auth.${state}` }]);
+  // next_steps is documented in prose only, not in the StandardError schema (CG-012).
+  const details = [{ code: `auth.${state}`, next_steps: NEXT_STEPS[state] }];
+  return HttpResponse.json({ ...body, error: { ...body.error, details } }, { status: 422 });
+}
+
+function emailChallengeBody(token: string, challenge: EmailChallenge) {
+  return standardSuccess(
+    {
+      challenge_token: token,
+      channel: "email",
+      delivery_channel: "email",
+      delivery_state: "queued",
+      destination_hint: "o•••@example.test",
+      expires_at: new Date(challenge.expiresAt).toISOString(),
+      resend_available_at: new Date(challenge.resendAvailableAt).toISOString(),
+      resends_remaining: 3 - challenge.resends,
+    },
+    "req-email-otp",
+  );
+}
+
+/**
+ * Email one-time-code sign-in as EmailOtpsController does it: 404 while off; 202
+ * with the same shape for every address (no account is looked up); 5-minute codes,
+ * resend cooldowns 60/120/300 s (429 otp.cooldown with Retry-After), 3 resends,
+ * 5 attempts then otp.locked, single use; after a valid code the account decides:
+ * a session (CSRF rotates, data.user) or a 422 auth.<outcome> with next_steps.
+ */
+function emailOtpHandlers() {
+  const off = () => HttpResponse.json(standardError("not_found", "req-404"), { status: 404 });
+  const challengeFor = (body: Record<string, unknown>) => {
+    const token = String(body["challenge_token"] ?? "");
+    const challenge = backend.emailChallenges.get(token);
+    return challenge && !challenge.consumed && challenge.expiresAt > Date.now() - 30 * 60_000 ? { token, challenge } : null;
+  };
+  return [
+    write("/api/v1/auth/email_otp", (body) => {
+      if (!backend.emailOtpEnabled) return off();
+      const email = String(body["email"] ?? "").trim().toLowerCase();
+      if (!email.includes("@")) return otpFailure("invalid_destination");
+      const token = `email-challenge-${backend.emailChallenges.size + 1}`;
+      const now = Date.now();
+      const challenge: EmailChallenge = {
+        email,
+        resends: 0,
+        attempts: 0,
+        consumed: false,
+        expiresAt: now + 5 * 60_000,
+        resendAvailableAt: now + backend.emailCooldowns[0] * 1000,
+      };
+      backend.emailChallenges.set(token, challenge);
+      return HttpResponse.json(emailChallengeBody(token, challenge), { status: 202 });
+    }),
+    write("/api/v1/auth/email_otp/resend", (body) => {
+      if (!backend.emailOtpEnabled) return off();
+      const found = challengeFor(body);
+      if (!found) return otpFailure("not_found");
+      const { token, challenge } = found;
+      const now = Date.now();
+      if (now < challenge.resendAvailableAt) {
+        const wait = Math.ceil((challenge.resendAvailableAt - now) / 1000);
+        return HttpResponse.json(standardError("rate_limited", "req-cooldown", [{ code: "otp.cooldown" }]), {
+          status: 429,
+          headers: { "Retry-After": String(wait) },
+        });
+      }
+      if (challenge.resends >= 3) return otpFailure("resend_limit");
+      challenge.resends += 1;
+      challenge.attempts = 0;
+      challenge.expiresAt = now + 5 * 60_000;
+      challenge.resendAvailableAt = now + (backend.emailCooldowns[challenge.resends] ?? 300) * 1000;
+      return HttpResponse.json(emailChallengeBody(token, challenge), { status: 202 });
+    }),
+    write("/api/v1/auth/email_otp/session", (body) => {
+      if (!backend.emailOtpEnabled) return off();
+      const found = challengeFor(body);
+      if (!found) return otpFailure("not_found");
+      const { challenge } = found;
+      if (challenge.attempts >= 5) return otpFailure("locked");
+      if (Date.now() >= challenge.expiresAt) return otpFailure("expired");
+      if (body["otp_code"] !== TEST_OTP_CODE) {
+        challenge.attempts += 1;
+        return otpFailure(challenge.attempts >= 5 ? "locked" : "invalid");
+      }
+      challenge.consumed = true; // single use, whatever follows
+      const state = backend.emailAccounts.get(challenge.email) ?? "no_account";
+      if (state !== "ok") return accountOutcomeResponse(state);
+      backend.signedIn = true;
+      rotate(); // a new session: the token rotates, as at login
+      return HttpResponse.json(standardSuccess({ user: loginUser().data }, "req-email-session"));
+    }),
+    // The mobile token realm: the web app must never call it.
+    http.post("*/api/v1/auth/email_otp/tokens", () => {
+      backend.log.push("POST /api/v1/auth/email_otp/tokens");
+      return HttpResponse.json(standardError("bad_request", "req-wrong-realm"), { status: 400 });
+    }),
+  ];
+}

@@ -780,3 +780,311 @@ Until then, the working sign-in stays as it is, and the screens are refined.
 **Where:** `apps/web/src/screens/SignInScreen.tsx`, `WelcomeScreen.tsx`, `OtpPrototypeScreen.tsx`,
 `apps/web/src/auth/OtpInput.tsx`, `PasswordField.tsx` (`labelAction`), `Auth.module.css`, `router.tsx`;
 screenshots in [`auth-redesign-screens/`](auth-redesign-screens/).
+
+---
+
+## FD-34: Continue with Google (browser cookie session), and the client re-pinned to include it
+
+**Status:** Owner decisions, 2026-12-18. Implemented the same day; awaiting owner review. Real Google sign-in is
+not yet tested (see Outstanding). The Arabic copy is a draft that needs native review.
+
+**Context:**
+- Work Pulse PR #284 (merge `0237bbfb7e5f8993ec21abd6b9f671ac6cfb6580`) adds Google Sign-In.
+  - Google proves who the person is.
+  - Work Pulse signs in only an account already linked to that Google `sub`. It never creates an account or links
+    one by email.
+  - Work Pulse then issues its own cookie session.
+  - The endpoints answer 404 until an environment enables them.
+- The contract is `docs/api/google-sign-in-integration.md` in Work Pulse.
+
+**Decisions (owner):**
+1. FD-04 pin moves to the merge commit. It was re-synced with `tooling/sync-api-client.mjs`; no file was edited.
+2. The nonce is requested only after the user chooses Continue with Google, never on page load. The nonce endpoint
+   is rate limited per IP (30 per 15 minutes), and a workplace often shares one IP.
+3. The option is hidden when `VITE_GOOGLE_CLIENT_ID` is missing or malformed. A 404 from Work Pulse means the
+   option is unavailable for the rest of the page's life.
+4. Browser sign-in uses `POST /auth/google/session` with the existing CSRF sequence: csrf, session, csrf, `/me`.
+   It never uses `/auth/google/tokens`, which is for native apps.
+5. 404, 401, 403, 429 and 503 are handled as the contract documents. Every 401 shows one generic message.
+
+**Flow (two presses):**
+- The official Google button needs its nonce when it is initialized, and its press happens inside Google's iframe.
+  Decision 2 therefore needs a first step.
+- First press: a plain 3asb "Continue with Google" button, with no Google branding, loads Google Identity
+  Services, then requests a fresh nonce.
+- Second press: Google's own rendered button replaces it, and Google's popup handles the account choice.
+- Cancel returns to the first step.
+- The first step comes back 30 seconds before the nonce expires, so Google never signs an expired nonce.
+
+**Details:**
+- GIS (`https://accounts.google.com/gsi/client?hl=<page language>`) loads once per page, only on the first press.
+  Without `hl`, Google picks the script's language from the visitor's location.
+- The ID token is never decoded, logged or stored. Neither the token nor the nonce goes into a TanStack cache, so
+  the flow uses component state instead of `useMutation`. A nonce is sent at most once.
+- The new standard error code `service_unavailable` (503) is handled in `@3asb/core`, the message catalogs and
+  the retryable set.
+
+**Where:** `apps/web/src/auth/GoogleSignIn.tsx`, `auth/google/gis.ts`, `auth/google/config.ts`,
+`api/google.ts`, `screens/SignInScreen.tsx`, `packages/core/src/errors.ts`, the `common` and `shell` catalogs.
+
+**Deployment requirements (not done from here):**
+- Set `VITE_GOOGLE_CLIENT_ID` at build time to a web client ID that Work Pulse lists in
+  `GOOGLE_SIGN_IN_CLIENT_IDS`.
+- In Google Cloud, register the 3asb origin as an authorized JavaScript origin.
+- If the 3asb host sends a CSP, it must allow `https://accounts.google.com/gsi/` for `script-src`, `frame-src`,
+  `connect-src` and `style-src`.
+- `Cross-Origin-Opener-Policy`, if set, must be `same-origin-allow-popups`.
+
+**Outstanding:**
+- **Real Google sign-in is untested.** It needs a real client ID, Google Sign-In enabled in a non-production Work
+  Pulse, and a Google test account linked to a synthetic user.
+- **Local verification against the merged backend: done 2026-12-18.**
+  - The owner approved applying migration `20261218100000` to `work_pulse_3asb_e2e` only. It ran through a
+    guarded script (target checked on the live connection; `db:migrate` not used).
+  - The E2E schema then matched `db/schema.rb` at the merge commit for every object the migration creates.
+  - Against Work Pulse main (`0237bbfb`), all 48 Playwright tests passed.
+  - A browser check confirmed that the nonce POST passes CSRF and reaches the disabled-feature 404 gate.
+
+## FD-35: Account & security screen, with Google linking and unlinking
+
+**Status:** Owner-approved feature, 2026-12-18. Implemented the same day; awaiting owner review. The Arabic copy is a
+draft that needs native review.
+
+**Context:**
+- FD-34 added Continue with Google. It signs in only an account already linked to the Google `sub`, and nothing in
+  3asb could link one.
+- Work Pulse documents linking in `docs/api/google-sign-in-integration.md` §3–4 (pinned commit `0237bbfb`):
+  `listMyExternalIdentities`, `linkMyGoogleAccount`, `unlinkMyGoogleAccount`, and the nonce with purpose `link`.
+
+**Decisions:**
+1. A signed-in route `/account` ("Account & security"), reached from the header's account area and from the mobile
+   menu sheet. It shows the account from `/me` and a Google panel.
+2. Linking uses two presses, as FD-34 does, because Google's button needs its nonce before it renders:
+   - Step 1: current password, then GIS is loaded, then a link nonce is requested.
+   - Step 2: Google's own button. Its credential goes to `POST /me/external_identities/google` together with the
+     nonce and password.
+   - The step resets 30 seconds before the nonce expires.
+3. Unlinking asks for the current password and sends it in the `DELETE` body. The screen says, before asking, that
+   other devices stay signed in.
+4. The password, the ID token and the nonce are held in component memory for one attempt. They are never logged,
+   stored or cached, and the flows use component state, not TanStack mutations.
+   - A second Google callback for the same nonce is dropped.
+   - The password field is emptied after every attempt.
+5. The documented `google.<reason>` details are shown in the user's words. Any other error uses the common catalog.
+   - A 404 on the list means Google Sign-In is off on this server, and the panel says so.
+   - A 401 ends the session and returns to `/account` after sign-in.
+6. Without `VITE_GOOGLE_CLIENT_ID`, linking is not offered, but an existing link can still be removed.
+
+**Contract gap:** CG-001 applies. The identity `data` is untyped in the contract. Only the documented fields are
+read, and anything else is treated as a broken contract.
+
+**Where:** `apps/web/src/account/` (`AccountScreen.tsx`, `GoogleConnection.tsx`, `Account.module.css`),
+`api/externalIdentities.ts`, `api/google.ts` (`requestGoogleLinkNonce`), `router.tsx`, `screens/AppShell.tsx`, the
+`shell` catalogs, and tests in `accountSecurity.test.tsx` and `api/externalIdentities.test.ts`.
+
+**Outstanding:** Real Google linking against a non-production Work Pulse, with a synthetic user, is a manual check.
+It is not covered by Playwright.
+
+## FD-36: Sign-in by email code first, Google beside it, password as a deprecated fallback
+
+**Date:** 2026-12-19. **Status:** implemented; committed 2026-12-20 on `feature/auth-modernization`, not merged.
+Built against an **unmerged** Work Pulse contract (commit `dde5d6b0`).
+
+**Context:** Work Pulse's authentication modernization (branch `feature/auth-modernization`, base `0237bbfb`,
+uncommitted at the time, committed since as `dde5d6b0`; `docs/architecture/authentication_modernization.md`) adds:
+- email one-time-code sign-in (`/auth/email_otp`, `…/resend`, `…/session`, `…/tokens`);
+- automatic linking of a first Google sign-in;
+- explicit account outcomes after a proven address (422 `auth.<outcome>` with `next_steps`).
+
+It also deprecates password login (`Deprecation` header; 403 `auth.password_login_disabled` once switched off).
+Email sign-in is off by default.
+
+**Decisions:**
+1. **The first step is email and Google.**
+   - "Continue with Google" comes first when the build has a client ID, then "or", then the email field.
+   - "Use password instead" is a quiet text link below.
+   - "New to 3asb?" stays.
+2. **Email code** (`EmailCodeStep`):
+   - The request answers the same for every well-formed address, and so does the screen: "If {email} can be used to
+     sign in, we've sent a 6-digit code".
+   - The code field is the existing `OtpInput`: one native input with six boxes, so paste and autofill work, and it
+     is always left to right.
+   - A complete code is sent at once, and only once.
+   - A wrong code clears the field and returns focus to it.
+   - Expiry, resend wait and resends left come from `expires_at`, `resend_available_at` and `resends_remaining`. A
+     429 `otp.cooldown` replaces the wait with its `Retry-After`. Nothing is hard-coded.
+   - The web app uses `/session` (the cookie session; CSRF before, rotated after, then `/me`), never `/tokens`.
+3. **Account outcomes** (`AccountOutcomeStep`) for both email and Google:
+   - `no_account` offers "Join an existing business" (`/join`) and shows "Create a new business" as not available.
+     The Welcome screen's words are reused.
+   - `account_pending_activation` links to `/activate` only when `activate_account` is `available: true`.
+   - `account_inactive` and `account_unavailable` say whom to ask.
+   - An action is offered only when its step is present with `available: true`.
+   - No token or session exists for these screens, and nothing is created.
+4. **Google** keeps FD-34's flow; only the answers are new.
+   - 422 `auth.*` goes to the same outcome screen.
+   - 422 `google.email_unverified` and 409 `google.identity_conflict` each have their own message.
+   - 401 is now only a token or nonce problem.
+   - The messages no longer send people to a password.
+   - Linking stays Work Pulse's decision, and no code is asked for.
+5. **Password fallback:** unchanged behaviour (phone or email, then password), plus:
+   - a "being phased out" notice;
+   - a plain message for 403 `auth.password_login_disabled`, which is no longer read as a CSRF refusal.
+6. **Email sign-in off:** a 404 from `/auth/email_otp` opens the password fallback for the page's life, with the
+   address filled in. No probe is sent on page load.
+7. **Steps in the address** (`/sign-in?step=code|outcome|password`), so Back and Forward work:
+   - Only the step is in the address. The email, challenge and outcome stay in component memory, never in storage.
+   - A step whose state is gone (a reload, or Forward after Back) shows the first step and tidies the address.
+   - The spent code step is replaced by the outcome step in history.
+   - Two router changes support this: `RootLayout` moves focus on a change of *path* only, so the step's own heading
+     gets focus; and `redirectIfSignedIn` skips `cause: "stay"`, so a step change does not call `/me`.
+8. **API client:** first synced from a scratch snapshot (`d96baa38…`) while the Work Pulse feature was uncommitted.
+   - 2026-12-20: re-synced with `tooling/sync-api-client.mjs` from the real Work Pulse commit
+     `dde5d6b097beff619ae8f99c006d1589b0ff571b` (branch `feature/auth-modernization`, pushed, not merged). The
+     vendored files are byte-identical to the snapshot's; only `SOURCE.json`'s commit changed.
+   - Re-sync again if that branch changes before it merges.
+   - The schema diff against `0237bbfb` only adds things; the only removals are description text.
+
+**Contract gap:** CG-012. `next_steps` is prose only, so it is read defensively in `packages/core/src/envelope.ts`.
+
+**Where:**
+- `apps/web/src/screens/SignInScreen.tsx`
+- `apps/web/src/auth/`: `EmailCodeStep.tsx`, `AccountOutcomeStep.tsx`, `accountOutcome.ts`, `GoogleSignIn.tsx`,
+  `OtpInput.tsx` (`inputRef`), and `Auth.module.css`
+- `apps/web/src/api/`: `emailSignIn.ts`, and `onboarding.ts` (`expiresAt`, `resendsRemaining`, `deliveryFailed`)
+- `apps/web/src/session/redirect.ts`, `apps/web/src/router.tsx`
+- `packages/core` (`ApiNextStep`), the `shell` catalogs, and the `common` catalog for `service_unavailable`
+- Tests: `emailSignIn.test.tsx`, `googleSignIn.test.tsx`, `auth.test.tsx`, `onboarding.test.tsx`, and the e2e specs
+
+**Outstanding:**
+- Real email delivery has not been tested. It needs all of the following, each the owner's decision:
+  - `email_otp: true` for development;
+  - a live email channel (the fake adapter is live only in the test environment), with a local-only delivery method;
+  - Active Record encryption keys;
+  - migration `20261219100000` on `work_pulse_3asb_e2e`.
+- Real Google first-sign-in linking has not been tested.
+- Arabic copy is a draft that needs native review.
+
+## FD-37: Sign-in opens on the mobile number; email and Google are alternatives below it
+
+**Date:** 2026-12-19. **Status:** built; committed 2026-12-20 on `feature/auth-modernization`, not merged. **Supersedes** FD-36's screen order, not its flows.
+
+**Decision.** The owner asked for mobile-first sign-in:
+1. `/sign-in` (no `?step`) shows the mobile number with its country selector, then the primary **Continue**.
+2. Below that is "or", then two secondary (`quiet`) buttons, one under the other: **Continue with email** and
+   **Continue with Google**. The latter appears only when the build has a client ID. Either one is enough on its own.
+3. **Continue** keeps the existing number-then-password flow. Work Pulse has no mobile code sign-in, so none was invented.
+4. **Continue with email** opens `?step=email`, the FD-36 email-code flow, unchanged. Its submit button now reads
+   "Continue", so the label is not repeated.
+5. Google sits only on the first screen and keeps FD-34/FD-36 behaviour. After a Google account outcome,
+   "Back to sign in" returns to the first screen.
+6. A password with an email address stays reachable: email step → "Use password instead" → `?step=password`.
+   The email step also offers "Use mobile number instead".
+7. If Work Pulse answers 404 to the code request, this page sends "Continue with email" straight to the password
+   fallback, with the explanation.
+
+**Details:**
+- `SIGN_IN_STEPS` gains `email`.
+- A reload of `?step=code` without a challenge tidies to `?step=email`. A reload of `?step=outcome` without its
+  state tidies to the first screen.
+- `?reason` notices show on the first screen.
+- The "being phased out" notice is no longer shown on the mobile path, which is now the primary way in. It still
+  shows on the password fallback that is reached from email.
+- No new copy: every label reuses an existing key.
+
+**Where:**
+- `apps/web/src/screens/SignInScreen.tsx`
+- `apps/web/src/session/redirect.ts`
+- `apps/web/src/auth/Auth.module.css` (`.alternatives`, and `.fallback` wraps)
+- Tests: `auth`, `emailSignIn`, `googleSignIn` and `onboarding`, plus the e2e `support.ts`, `auth.spec.ts` and
+  `onboarding.spec.ts`
+
+**Amendment (2026-12-19, owner request).** The email step no longer links to the password ("Use password instead"
+was removed). The password-with-email fallback is unchanged and still opens at `?step=password`, and still opens
+automatically when Work Pulse answers 404 to the code request. No screen now links to it while email sign-in is on.
+
+**Amendment 2 (2026-12-19, owner request).** Both entry screens now follow one pattern: a primary Continue for
+the current method, "or", then two full-width secondary buttons stacked vertically (`SignInAlternatives` in
+`SignInScreen.tsx`). On the mobile screen these are Continue with email and Google; on the email step, Continue
+with mobile number (new key `signIn.withPhone`, Arabic draft) and Google. They replace the email step's "Use
+mobile number instead" link. Google's flow is unchanged and starts from either screen. A Google account outcome
+returns to the mobile screen. An email typed before switching to the mobile number is kept for coming back.
+
+## FD-38: Continue with Google in one press, by OpenID Connect redirect
+
+**Date:** 2026-12-19. **Status:** built; committed 2026-12-20 on `feature/auth-modernization`, not merged; not yet tried
+with real Google. **Replaces** FD-34's two-press
+sign-in flow. FD-34's backend contract is unchanged, and Account & security linking (FD-35) still uses Google
+Identity Services.
+
+**Root cause of the two presses.** Google Identity Services fixes the nonce when its button is initialized, and only
+a press on Google's own button (an iframe) opens the account chooser for an ID token. `prompt()` (One Tap) is not
+a chooser: it shows nothing when the person is not signed in to Google or has dismissed it recently. So 3asb's button
+fetched the nonce, then showed Google's button: a second press.
+
+**Decision (owner's choice among three options).** The 3asb button starts a standard OpenID Connect redirect:
+1. The press calls `POST /auth/google/nonce` (purpose `sign_in`, CSRF as before). It saves `{state, nonce, expiresAt,
+   redirect}` in `sessionStorage` (this tab only), with a random 128-bit `state`. It then sends the page to
+   `https://accounts.google.com/o/oauth2/v2/auth` with `response_type=id_token`, `scope=openid email profile`, the
+   nonce and state, `prompt=select_account`, `hl=<locale>` and `redirect_uri=<origin>/sign-in`.
+2. Google returns to `/sign-in#id_token=…&state=…`. `GoogleSignIn` reads the fragment once and removes the saved state
+   (single use). It replaces the address straight away, so the token leaves the URL and history, keeping the
+   in-app redirect. It then posts `{id_token, nonce}` to the same `POST /auth/google/session`.
+3. The answer is handled as before: a session, an account outcome (FD-36), or a refusal message.
+   - `access_denied` (chooser closed) returns quietly to the button.
+   - A state mismatch, missing saved state, other Google error, or a replayed answer: "We couldn't confirm", and
+     nothing is sent.
+   - A nonce that expired while the person was at Google: the expiry notice, and nothing is sent.
+   - A page restored from the back-forward cache resets the button.
+
+**Security notes:**
+- The ID token is never stored, logged or decoded. It lives in memory until posted, and the fragment is never sent
+  to a server.
+- `sessionStorage` holds only the state, the nonce and the redirect, which is re-checked with `safeRedirect`.
+- Work Pulse still verifies issuer, audience, expiry and nonce, and enforces single use (`id_token_verifier.rb`,
+  `Nonces`).
+- Nothing loads from Google before the press, so the nonce rate limit is spent only on a press.
+
+**Backend:** none needed. A redirect-flow ID token carries the same claims Work Pulse checks.
+
+**Google Cloud (owner):** every origin's `<origin>/sign-in` must be an **Authorized redirect URI** of the web
+client, for example:
+- `http://localhost:5173/sign-in`
+- `http://localhost:5174/sign-in`
+- `https://3asb.com/sign-in`
+
+Until then, Google shows `redirect_uri_mismatch` on its own page. Sign-in no longer needs
+`https://accounts.google.com/gsi/` in a CSP. Account linking still does.
+
+**Where:**
+- `apps/web/src/auth/google/redirect.ts` (new)
+- `apps/web/src/auth/GoogleSignIn.tsx`
+- `apps/web/src/auth/Auth.module.css` (the old in-between screen's styles removed)
+- `shell` catalogs: `google.chooseAccount` and `google.cancel` removed
+- `apps/web/src/googleSignIn.test.tsx` (rewritten, 41 tests)
+
+## FD-39: Account & security page removed
+
+**Date:** 2026-12-19. **Status:** built; committed 2026-12-20 on `feature/auth-modernization`, not merged. **Removes**
+FD-35's page; the work is kept in git history only
+if it was ever committed (it was not), so a copy of the pre-removal working tree was taken outside the repository.
+
+**Decision (owner request).** The signed-in app no longer has an Account & security page, or a link to it in the
+header or the mobile menu. `/account` is no longer a route; it now reads as an unknown section. Nothing replaces it.
+
+**Removed, because only the page used them:**
+- `src/account/`: `AccountScreen.tsx`, `GoogleConnection.tsx`, `Account.module.css`
+- `src/api/externalIdentities.ts` and its test
+- `requestGoogleLinkNonce` in `src/api/google.ts`
+- `src/auth/google/gis.ts` and its test: Google Identity Services was used only by the page since FD-38
+- The fake backend's link and unlink endpoints
+- The `accountRoute` in `router.tsx`
+- The header link and its `.accountLink` style; the header is back to its committed form
+- 42 `account.*` keys in each `shell` catalog
+- `accountSecurity.test.tsx`
+
+**Unchanged:**
+- Continue with Google (FD-38) and email-code sign-in
+- Sessions and sign-out
+- Work Pulse's automatic linking on first Google sign-in
+- The backend's external-identity endpoints, which are not touched and are simply no longer called by 3asb

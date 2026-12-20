@@ -37,7 +37,7 @@ export function EmptyState({ title, children, action }: EmptyStateProps) {
 }
 
 /** Retrying makes sense for these; for the others the same request would fail the same way. */
-const RETRYABLE: ReadonlySet<ApiErrorCode> = new Set(["internal_error", "rate_limited", "conflict"]);
+const RETRYABLE: ReadonlySet<ApiErrorCode> = new Set(["internal_error", "rate_limited", "conflict", "service_unavailable"]);
 
 export interface ErrorDescription {
   message: string;

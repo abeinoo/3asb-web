@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
@@ -7,8 +7,19 @@ import { meQueryKey } from "./api/session";
 import { backend, server } from "./test/backend";
 import { meContext, standardError, TEST_LOGIN, TEST_PASSWORD, TEST_PHONE_LOGIN } from "./test/fixtures";
 import { renderApp } from "./test/renderApp";
+import type { SignInSearch } from "./session/redirect";
 
-/** The email path: "Use email instead" → email → Continue → password → Sign in. */
+/**
+ * The first sign-in screen is the mobile number, and the email step has no link to the
+ * password (removed 2026-12-19). A password with an email address is opened by its
+ * address, ?step=password, keeping the rest of the search (the redirect).
+ */
+async function openPasswordFallback(app: ReturnType<typeof renderApp>["app"]) {
+  await act(() => app.router.navigate({ to: "/sign-in", search: (previous: SignInSearch) => ({ ...previous, step: "password" as const }) }));
+  await screen.findByRole("button", { name: "Use email instead" });
+}
+
+/** The password fallback's email path: "Use email instead" → email → Continue → password → Sign in. */
 async function fillAndSubmit(login = TEST_LOGIN, password = TEST_PASSWORD) {
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Use email instead" }));
@@ -20,10 +31,11 @@ async function fillAndSubmit(login = TEST_LOGIN, password = TEST_PASSWORD) {
   return user;
 }
 
-describe("sign-in", () => {
+describe("sign-in with a mobile number or email address and a password", () => {
   it("sends an unauthenticated visitor to sign-in, then signs in with the CSRF rotation the contract requires", async () => {
     const { app, tab } = renderApp({ path: "/" });
-    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
+    await openPasswordFallback(app);
     expect(app.router.state.location.pathname).toBe("/sign-in");
 
     await fillAndSubmit();
@@ -44,8 +56,10 @@ describe("sign-in", () => {
 
   it("returns to the page the visitor first asked for", async () => {
     const { app } = renderApp({ path: "/branches" });
-    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
     expect(app.router.state.location.search).toEqual({ redirect: "/branches" });
+    await openPasswordFallback(app);
+    expect(app.router.state.location.search).toEqual({ redirect: "/branches", step: "password" }); // the redirect is kept
     await fillAndSubmit();
     await screen.findByRole("heading", { level: 1, name: "Branches" });
     expect(app.router.state.location.pathname).toBe("/branches");
@@ -53,26 +67,29 @@ describe("sign-in", () => {
 
   it("ignores a redirect that would leave the app", async () => {
     const { app } = renderApp({ path: "/sign-in?redirect=%2F%2Fevil.example%2Fx" });
-    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
+    await openPasswordFallback(app);
     await fillAndSubmit();
     await screen.findByRole("heading", { level: 1, name: "Welcome, Mona" });
     expect(app.router.state.location.pathname).toBe("/");
   });
 
   it("shows one generic message for wrong credentials, as an alert, without a reference", async () => {
-    renderApp({ path: "/sign-in" });
-    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    const { app } = renderApp({ path: "/sign-in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
+    await openPasswordFallback(app);
     await fillAndSubmit(TEST_LOGIN, "wrong-password");
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("The sign-in details are incorrect, or the account isn't active.");
     expect(alert.textContent).not.toContain("Invalid login"); // never the server's text
     expect(alert.textContent).not.toContain("Reference");
-    expect(screen.getByRole("heading", { level: 1, name: "Sign in" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Sign in to 3asb" })).toBeTruthy();
   });
 
   it("checks required fields before sending anything", async () => {
-    renderApp({ path: "/sign-in" });
-    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    const { app } = renderApp({ path: "/sign-in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
+    await openPasswordFallback(app);
     const before = backend.log.length;
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Continue" }));
@@ -93,7 +110,7 @@ describe("sign-in", () => {
 
   it("asks for the password without asking the server about the number (no enumeration)", async () => {
     renderApp({ path: "/sign-in" });
-    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
     const before = backend.log.length;
     const user = userEvent.setup();
     // Any well-formed number reaches the same password step, account or not.
@@ -112,7 +129,7 @@ describe("sign-in", () => {
 
   it("signs in with a mobile number: country code added, trunk zero and spacing dropped, Arabic digits accepted", async () => {
     renderApp({ path: "/sign-in" });
-    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
     const user = userEvent.setup();
     await user.type(screen.getByRole("textbox", { name: /^Mobile number/ }), "٠١٠ ١٢٣٤ ٥٦٧٨");
     await user.click(screen.getByRole("button", { name: "Continue" }));
@@ -127,7 +144,7 @@ describe("sign-in", () => {
 
   it("uses the chosen country code, and sends an international number as typed", async () => {
     renderApp({ path: "/sign-in" });
-    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
     const user = userEvent.setup();
     await user.selectOptions(screen.getByRole("combobox", { name: "Country code" }), "SA");
     await user.type(screen.getByRole("textbox", { name: /^Mobile number/ }), "055 123 4567");
@@ -145,7 +162,7 @@ describe("sign-in", () => {
 
   it("shows and hides the password without losing it", async () => {
     renderApp({ path: "/sign-in" });
-    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
     const user = userEvent.setup();
     await user.type(screen.getByRole("textbox", { name: /^Mobile number/ }), "010 1234 5678");
     await user.click(screen.getByRole("button", { name: "Continue" }));
@@ -162,7 +179,7 @@ describe("sign-in", () => {
 
   it("explains password recovery honestly: the API has none", async () => {
     renderApp({ path: "/sign-in" });
-    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
     const user = userEvent.setup();
     await user.type(screen.getByRole("textbox", { name: /^Mobile number/ }), "010 1234 5678");
     await user.click(screen.getByRole("button", { name: "Continue" }));
@@ -188,7 +205,8 @@ describe("sign-in", () => {
 
   it("moves focus to the step heading when the step changes", async () => {
     renderApp({ path: "/sign-in" });
-    const heading = await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
+    const heading = screen.getByRole("heading", { level: 1, name: "Sign in to 3asb" });
     const user = userEvent.setup();
     await user.type(screen.getByRole("textbox", { name: /^Mobile number/ }), "010 1234 5678");
     await user.keyboard("{Enter}");
@@ -202,8 +220,9 @@ describe("sign-in", () => {
         HttpResponse.json(standardError("rate_limited", "req-429"), { status: 429, headers: { "Retry-After": "30" } }),
       ),
     );
-    renderApp({ path: "/sign-in" });
-    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    const { app } = renderApp({ path: "/sign-in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
+    await openPasswordFallback(app);
     await fillAndSubmit();
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Too many attempts. Try again in 30 seconds.");
@@ -212,28 +231,74 @@ describe("sign-in", () => {
 
   it("treats a 403 on login as a stale session token and says so", async () => {
     server.use(http.post("*/api/v1/auth/login", () => HttpResponse.json({ success: false, message: "x", errors: [] }, { status: 403 })));
-    renderApp({ path: "/sign-in" });
-    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    const { app } = renderApp({ path: "/sign-in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
+    await openPasswordFallback(app);
     await fillAndSubmit();
     expect((await screen.findByRole("alert")).textContent).toContain("Your session changed in another tab or window.");
   });
 
   it("says when the server cannot be reached", async () => {
     server.use(http.get("*/api/v1/auth/csrf", () => HttpResponse.error()));
-    renderApp({ path: "/sign-in" });
-    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    const { app } = renderApp({ path: "/sign-in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
+    await openPasswordFallback(app);
     await fillAndSubmit();
     expect((await screen.findByRole("alert")).textContent).toContain("You're offline, or the server can't be reached.");
   });
 
   it("shows the request reference for a server error", async () => {
     server.use(http.post("*/api/v1/auth/login", () => HttpResponse.json(standardError("internal_error", "req-500"), { status: 500 })));
-    renderApp({ path: "/sign-in" });
-    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    const { app } = renderApp({ path: "/sign-in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
+    await openPasswordFallback(app);
     await fillAndSubmit();
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Something went wrong on our side.");
     expect(within(alert).getByText("req-500").getAttribute("dir")).toBe("ltr");
+  });
+
+  it.each([
+    {
+      locale: "en" as const,
+      heading: "Sign in to 3asb",
+      label: "Business Operations Platform",
+      features: ["Attendance & Shifts", "Inventory & Stock", "Reports & Insights"],
+      featuresName: "What 3asb covers",
+      withPhone: "Continue with mobile number",
+      usePassword: "Use password instead",
+      emailSubmit: "Continue with email",
+    },
+    {
+      locale: "ar" as const,
+      heading: "تسجيل الدخول إلى عصب",
+      label: "منصة إدارة عمليات الأعمال",
+      features: ["الحضور والورديات", "المخزون والبضائع", "التقارير والمؤشرات"],
+      featuresName: "ما يغطيه عصب",
+      withPhone: "المتابعة برقم الجوال",
+      usePassword: "استخدم كلمة المرور بدلًا من ذلك",
+      emailSubmit: "المتابعة بالبريد الإلكتروني",
+    },
+  ])("shows the platform label, the brand features and a two-way switch in $locale, sending nothing", async (copy) => {
+    renderApp({ path: "/sign-in", locale: copy.locale });
+    await screen.findByRole("heading", { level: 1, name: copy.heading });
+    const before = backend.log.length;
+
+    expect(screen.getByText(copy.label)).toBeTruthy();
+    const brand = screen.getByRole("complementary");
+    const features = within(brand).getByRole("list", { name: copy.featuresName });
+    expect(within(features).getAllByRole("listitem").map((item) => item.textContent)).toEqual(copy.features);
+    // Decorative artwork and icons stay out of the accessibility tree.
+    expect(within(features).queryAllByRole("img")).toEqual([]);
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: copy.emailSubmit }));
+    await screen.findByRole("textbox", { name: /^(Email|البريد الإلكتروني)/ });
+    expect(screen.queryByRole("textbox", { name: /Mobile number|رقم الجوال/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: copy.usePassword })).toBeNull(); // no password link on the email step
+    await user.click(screen.getByRole("button", { name: copy.withPhone }));
+    expect(screen.getByRole("textbox", { name: /Mobile number|رقم الجوال/ })).toBeTruthy();
+    expect(backend.log.slice(before)).toEqual([]); // switching the way in asks the API nothing
   });
 
   it("sends a signed-in user away from the sign-in page", async () => {
@@ -255,7 +320,7 @@ describe("sign-out", () => {
   it("ends the session with the current CSRF token, clears state and tells other tabs", async () => {
     const { app, tab } = await signedInApp();
     await userEvent.setup().click(screen.getAllByRole("button", { name: "Sign out" })[0]!);
-    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
 
     expect(backend.log).toContain("DELETE /api/v1/auth/logout");
     expect(backend.writeTokens).toEqual(["T0"]);
@@ -281,14 +346,14 @@ describe("sign-out", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Welcome, Mona" })).toBeTruthy();
 
     await user.click(screen.getAllByRole("button", { name: "Sign out" })[0]!);
-    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
   });
 
   it("treats a 401 from logout as already signed out", async () => {
     await signedInApp();
     backend.signedIn = false; // the session ended on the server meanwhile
     await userEvent.setup().click(screen.getAllByRole("button", { name: "Sign out" })[0]!);
-    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
   });
 });
 
@@ -301,7 +366,7 @@ describe("session lifecycle", () => {
     backend.signedIn = false;
     await app.queryClient.refetchQueries({ queryKey: meQueryKey }).catch(() => undefined);
 
-    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
     expect(app.router.state.location.search).toEqual({ reason: "expired", redirect: "/payroll" });
     expect(screen.getByText(/Your session has ended\./).closest('[role="status"]')).toBeTruthy();
     expect(app.queryClient.getQueryData(meQueryKey)).toBeUndefined();
@@ -313,7 +378,7 @@ describe("session lifecycle", () => {
     await screen.findByRole("heading", { level: 1, name: "Welcome, Mona" });
     backend.signedIn = false;
     tab.receive({ type: "signed-out" });
-    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
     expect(app.router.state.location.search).toEqual({ reason: "signed-out-elsewhere" });
   });
 

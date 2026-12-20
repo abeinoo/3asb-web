@@ -27,8 +27,8 @@ export function credentials(account: Account): Credential {
 }
 
 export const COPY = {
-  ar: { signIn: "تسجيل الدخول", submit: "دخول", useEmail: "استخدم البريد الإلكتروني بدلًا من ذلك", email: "البريد الإلكتروني", phone: "رقم الجوال", continue: "متابعة", password: "كلمة المرور", signOut: "تسجيل الخروج", menu: "القائمة", nav: "القائمة الرئيسية", failed: "بيانات الدخول غير صحيحة", signedOut: "سجّلت الخروج", sessionEnded: "انتهت جلستك", forgot: "نسيت كلمة المرور؟" },
-  en: { signIn: "Sign in", submit: "Sign in", useEmail: "Use email instead", email: "Email", phone: "Mobile number", continue: "Continue", password: "Password", signOut: "Sign out", menu: "Menu", nav: "Main", failed: "The sign-in details are incorrect", signedOut: "You've signed out", sessionEnded: "Your session has ended", forgot: "Forgot password?" },
+  ar: { signIn: "تسجيل الدخول إلى عصب", submit: "دخول", useEmail: "استخدم البريد الإلكتروني", email: "البريد الإلكتروني", phone: "رقم الجوال", continue: "متابعة", password: "كلمة المرور", signOut: "تسجيل الخروج", menu: "القائمة", nav: "القائمة الرئيسية", failed: "بيانات الدخول غير صحيحة", signedOut: "سجّلت الخروج", sessionEnded: "انتهت جلستك", forgot: "نسيت كلمة المرور؟", usePassword: "استخدم كلمة المرور بدلًا من ذلك", emailSubmit: "المتابعة بالبريد الإلكتروني", withPhone: "المتابعة برقم الجوال", google: "المتابعة باستخدام Google", or: "أو", backToEmail: "تسجيل الدخول برمز البريد الإلكتروني" },
+  en: { signIn: "Sign in to 3asb", submit: "Sign in", useEmail: "Use email instead", email: "Email", phone: "Mobile number", continue: "Continue", password: "Password", signOut: "Sign out", menu: "Menu", nav: "Main", failed: "The sign-in details are incorrect", signedOut: "You've signed out", sessionEnded: "Your session has ended", forgot: "Forgot password?", usePassword: "Use password instead", emailSubmit: "Continue with email", withPhone: "Continue with mobile number", google: "Continue with Google", or: "or", backToEmail: "Sign in with an email code" },
 } as const;
 
 /** Starts the page in a language, as the user's own saved choice (FD-16). */
@@ -36,9 +36,17 @@ export async function useLocale(page: Page, locale: Locale): Promise<void> {
   await page.addInitScript((value) => window.localStorage.setItem("3asb.locale", value), locale);
 }
 
-/** Step one of sign-in by email: "Use email instead" → email → Continue. Sends nothing to the server. */
+/**
+ * A password with an email address. The first screen is the mobile number and the email
+ * step has no link to the password, so the fallback is opened by its address
+ * (?step=password, the rest of the search kept): "Use email instead" → email → Continue.
+ * Sends nothing to the server.
+ */
 export async function enterEmail(page: Page, locale: Locale, email: string): Promise<void> {
   const copy = COPY[locale];
+  const url = new URL(page.url());
+  url.searchParams.set("step", "password");
+  await page.goto(url.pathname + url.search);
   await page.getByRole("button", { name: copy.useEmail }).click();
   await page.getByRole("textbox", { name: copy.email }).fill(email);
   await page.getByRole("button", { name: copy.continue, exact: true }).click();

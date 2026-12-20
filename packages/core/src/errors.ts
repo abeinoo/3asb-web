@@ -11,6 +11,7 @@ export const API_ERROR_CODES = [
   "business_rule_violation",
   "rate_limited",
   "internal_error",
+  "service_unavailable",
 ] as const satisfies readonly StandardErrorCode[];
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
@@ -24,10 +25,23 @@ void allCodesCovered;
 /** Which response shape the error was read from. */
 export type ErrorContract = "standard" | "legacy" | "devise" | "unparsed";
 
+/**
+ * One `next_steps` entry of an account outcome (`auth.<outcome>` details). Work
+ * Pulse documents these in operation prose, not in the StandardError schema
+ * (CG-012), so each is read defensively: an entry without a string `action` is dropped.
+ */
+export interface ApiNextStep {
+  action: string;
+  /** Absent when the server does not say; treat absence as not available. */
+  available?: boolean;
+  requires?: string;
+}
+
 export interface ApiErrorDetail {
   field?: string;
   code?: string;
   message?: string;
+  nextSteps?: readonly ApiNextStep[];
 }
 
 export interface ApiErrorInit {
@@ -98,6 +112,8 @@ export function codeForStatus(status: number): ApiErrorCode {
       return "validation_failed";
     case 429:
       return "rate_limited";
+    case 503:
+      return "service_unavailable";
     default:
       return status >= 500 ? "internal_error" : "bad_request";
   }

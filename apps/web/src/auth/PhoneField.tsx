@@ -1,6 +1,7 @@
 import { DIAL_CODES, findDialCode, hasEnoughPhoneDigits, isInternationalInput } from "@3asb/core";
 import { useMemo } from "react";
 import { FieldError, Input, Label, Text, TextField } from "react-aria-components";
+import { Icon } from "../components/Icon";
 import { useLocale } from "../i18n/LocaleProvider";
 import { useT } from "../i18n/useT";
 import styles from "./Auth.module.css";
@@ -71,7 +72,8 @@ export function PhoneField({ region, onRegionChange, value, onChange, isDisabled
         </span>
         <Input className={`${styles.input} ${styles.phoneInput} figures`} dir="ltr" inputMode="tel" autoComplete="tel-national" />
       </div>
-      <Text slot="description" className={styles.hint}>
+      <Text slot="description" className={`${styles.hint} ${styles.hintWithIcon}`}>
+        <Icon name="info" size="sm" />
         {t("auth.phoneHint")}
       </Text>
       <FieldError className={styles.error} />

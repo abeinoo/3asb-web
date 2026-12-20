@@ -1,5 +1,5 @@
 import { toAsciiDigits } from "@3asb/core";
-import { useState, type CSSProperties } from "react";
+import { useState, type CSSProperties, type Ref } from "react";
 import { FieldError, Input, Label, TextField } from "react-aria-components";
 import styles from "./Auth.module.css";
 
@@ -11,6 +11,8 @@ export interface OtpInputProps {
   isInvalid?: boolean;
   isDisabled?: boolean;
   errorMessage?: string;
+  /** The native input, for moving focus back to it after a wrong code. */
+  inputRef?: Ref<HTMLInputElement>;
 }
 
 /**
@@ -20,7 +22,7 @@ export interface OtpInputProps {
  * layer only (aria-hidden). Arabic-Indic digits are converted. Always left to
  * right: a code reads the same in both languages.
  */
-export function OtpInput({ label, value, onChange, length = 6, isInvalid, isDisabled, errorMessage }: OtpInputProps) {
+export function OtpInput({ label, value, onChange, length = 6, isInvalid, isDisabled, errorMessage, inputRef }: OtpInputProps) {
   const [focused, setFocused] = useState(false);
   const digits = value.split("");
   return (
@@ -34,6 +36,7 @@ export function OtpInput({ label, value, onChange, length = 6, isInvalid, isDisa
       <Label className={styles.label}>{label}</Label>
       <div className={styles.otp} dir="ltr" data-invalid={isInvalid || undefined} style={{ "--otp-length": length } as CSSProperties}>
         <Input
+          ref={inputRef}
           className={styles.otpNative}
           inputMode="numeric"
           autoComplete="one-time-code"
