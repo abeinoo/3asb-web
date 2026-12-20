@@ -19,7 +19,7 @@ owner on 2026-12-15. Entries covered by that approval are marked "Approved (dire
 | FD-00 | Work Pulse API decisions are inherited, not reopened | Approved (Work Pulse D-4, D-5, D-6) | 2026-12-13 |
 | FD-01 | npm-workspaces monorepo in this repository; Rails stays outside | Approved (direction) | 2026-12-15 |
 | FD-02 | Web app: Vite + React + TypeScript SPA | Approved (direction) | 2026-12-15 |
-| FD-03 | `/app` on the existing Rails domain as the initial deployment | Approved (Q2) · final domain Deferred | 2026-12-15 |
+| FD-03 | `/app` on the existing Rails domain as the initial deployment | Approved (Q2) · base path **superseded by FD-32** · final domain Deferred | 2026-12-15 |
 | FD-04 | Pinned, hash-checked copy of the generated API client | Approved (Q3) | 2026-12-15 |
 | FD-05 | TanStack Query for server state; no automatic write retries | Approved (direction) | 2026-12-15 |
 | FD-06 | TanStack Router | Approved (direction) | 2026-12-15 |
@@ -45,6 +45,7 @@ owner on 2026-12-15. Entries covered by that approval are marked "Approved (dire
 | FD-26 | Backend bugs and contract gaps are reported in `docs/backend-bugs/`, never fixed from here | Approved (owner) | 2026-12-16 |
 | FD-27 | Phase 2 scope (session and shell) and its dependencies | Approved (2026-12-16); implemented and accepted (2026-12-16) | 2026-12-16 |
 | FD-28 | Phase 3 scope and plan: Organization vertical slice | **Proposed** (discovery done; awaiting owner approval) | 2026-12-16 |
+| FD-32 | Serve the 3asb frontend from the root domain (`/`, not `/app`) | Approved (owner); supersedes FD-03's base path; implementation in review (PR #1) | 2026-12-20 |
 
 ---
 
@@ -124,6 +125,11 @@ repository. In that case, publish `packages/*` instead.
 ## FD-03: Same-origin hosting under a path prefix
 
 **Status:** Approved (Q2, 2026-12-15) as the **initial** deployment strategy. The final 3asb domain and brand on the web are **Deferred**. This does not approve Work Pulse as the 3asb domain.
+
+> **Superseded in part by [FD-32](#fd-32-serve-the-3asb-frontend-from-the-root-domain).** FD-32 replaces this
+> entry's frontend base path: the SPA is served at `/`, not `/app/*`. Everything else here stands: same-origin
+> hosting, `/api/v1` keeping its path, and the development proxy. The text below is kept as the record of the
+> original decision.
 
 **Context:**
 - The staff API refuses cross-origin use by design: no CORS, `SameSite=Lax` cookie, CSRF tied to the session.
@@ -780,3 +786,48 @@ Until then, the working sign-in stays as it is, and the screens are refined.
 **Where:** `apps/web/src/screens/SignInScreen.tsx`, `WelcomeScreen.tsx`, `OtpPrototypeScreen.tsx`,
 `apps/web/src/auth/OtpInput.tsx`, `PasswordField.tsx` (`labelAction`), `Auth.module.css`, `router.tsx`;
 screenshots in [`auth-redesign-screens/`](auth-redesign-screens/).
+
+---
+
+## FD-32: Serve the 3asb frontend from the root domain
+
+**Status:** Approved (owner). Recorded 2026-12-20, when the owner approved documenting it; the original decision
+record was not found, so no earlier approval date is claimed. Implemented in commit `5796773` (branch
+`feature/root-domain-routing`), in review as PR #1. **Supersedes FD-03 for the frontend base path only.**
+
+**Context:**
+- FD-03 put the SPA at `/app/*` on the same host as Rails, as the initial deployment.
+- Commit `5796773` moves the app to the root of its own origin and names `https://3asb.com/` in its comments.
+- The staff API still allows only same-origin browser use: no CORS, the Devise session cookie and a CSRF token
+  (FD-00, FD-03).
+
+**Decision:**
+- **Frontend base path: `/`.** The `/app` base path is superseded. Page routes sit at the root: `/`, `/sign-in`,
+  `/payroll`, and so on.
+- **API routes are unchanged.** They stay under `/api` (`/api/v1/...`) on Rails. This decision changes no backend
+  route.
+- **One origin.** The frontend and the API are served on the same origin, so the cookie session and CSRF work as
+  before, with no CORS.
+
+**What the hosting layer must do** (outside this repository; this entry configures nothing):
+1. Pass `/api/...` requests to Rails, keeping the browser's `Host`. The SPA fallback must not intercept them.
+2. Serve the built files, and answer any other page request that is not a file with the SPA's `index.html`, so a
+   refresh or a direct link to a nested route works.
+3. Redirect existing `/app/...` URLs to the same path at the root (`/app/sign-in` → `/sign-in`). Without a
+   redirect, `/app/...` loads the app, which reads `app` as an unknown section and shows the not-found screen.
+4. Cache hashed static assets (`/assets/*`) for a long time, and do not cache `index.html`, so a release is picked
+   up on the next load.
+
+**Rationale:** the owner's reasons were not recorded with the decision. What the change itself achieves: the
+app's URLs carry no `/app` prefix at the frontend's own domain root, and the same-origin contract the API requires
+is kept.
+
+**Consequences:**
+- **Code (commit `5796773`):** the router `basepath` and Vite `base` become `/`. Test and e2e paths drop the
+  `/app` prefix. The API client is unchanged: it still calls `/api` on the page's own origin.
+- **Hosting:** needs the four behaviours above. FD-03's alternatives (a separate subdomain, or Rails serving the
+  build) stay rejected for the reasons given there.
+- **Rails pages:** FD-03's layout let existing Rails pages keep their paths beside `/app`. On a root-served
+  frontend they cannot share the root with it. Where the links to Rails pages (FD-19) point is not decided here.
+- **Not decided here:** production DNS, the proxy or CDN product, and its configuration. The final 3asb domain
+  and brand question in FD-03 is not reopened by this entry.
