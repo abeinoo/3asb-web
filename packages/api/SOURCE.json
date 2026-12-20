@@ -3,7 +3,7 @@
   "upstream": {
     "repository": "Work Pulse",
     "package": "@workpulse/api-client",
-    "commit": "dde5d6b097beff619ae8f99c006d1589b0ff571b",
+    "commit": "87b3842db737dd5d906b3ea21b3fc95b3c49e1a6",
     "generator": {
       "openapi-typescript": "7.13.0",
       "openapi-fetch": "0.17.0",
