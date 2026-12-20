@@ -31,8 +31,8 @@ export interface RenderAppOptions {
   localeIsChoice?: boolean;
 }
 
-/** Renders the real app (router, providers, lifecycle) at a path under /app. */
-export function renderApp({ path = "/app/", locale = "en", localeIsChoice = true }: RenderAppOptions = {}) {
+/** Renders the real app (router, providers, lifecycle) at a path (the app is served at the root). */
+export function renderApp({ path = "/", locale = "en", localeIsChoice = true }: RenderAppOptions = {}) {
   csrf.clear();
   const tab = fakeChannel();
   const app: AppInstance = createApp({ history: createMemoryHistory({ initialEntries: [path] }), channel: tab.channel });

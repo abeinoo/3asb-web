@@ -22,7 +22,7 @@ async function fillAndSubmit(login = TEST_LOGIN, password = TEST_PASSWORD) {
 
 describe("sign-in", () => {
   it("sends an unauthenticated visitor to sign-in, then signs in with the CSRF rotation the contract requires", async () => {
-    const { app, tab } = renderApp({ path: "/app/" });
+    const { app, tab } = renderApp({ path: "/" });
     await screen.findByRole("heading", { level: 1, name: "Sign in" });
     expect(app.router.state.location.pathname).toBe("/sign-in");
 
@@ -43,7 +43,7 @@ describe("sign-in", () => {
   });
 
   it("returns to the page the visitor first asked for", async () => {
-    const { app } = renderApp({ path: "/app/branches" });
+    const { app } = renderApp({ path: "/branches" });
     await screen.findByRole("heading", { level: 1, name: "Sign in" });
     expect(app.router.state.location.search).toEqual({ redirect: "/branches" });
     await fillAndSubmit();
@@ -52,7 +52,7 @@ describe("sign-in", () => {
   });
 
   it("ignores a redirect that would leave the app", async () => {
-    const { app } = renderApp({ path: "/app/sign-in?redirect=%2F%2Fevil.example%2Fx" });
+    const { app } = renderApp({ path: "/sign-in?redirect=%2F%2Fevil.example%2Fx" });
     await screen.findByRole("heading", { level: 1, name: "Sign in" });
     await fillAndSubmit();
     await screen.findByRole("heading", { level: 1, name: "Welcome, Mona" });
@@ -60,7 +60,7 @@ describe("sign-in", () => {
   });
 
   it("shows one generic message for wrong credentials, as an alert, without a reference", async () => {
-    renderApp({ path: "/app/sign-in" });
+    renderApp({ path: "/sign-in" });
     await screen.findByRole("heading", { level: 1, name: "Sign in" });
     await fillAndSubmit(TEST_LOGIN, "wrong-password");
     const alert = await screen.findByRole("alert");
@@ -71,7 +71,7 @@ describe("sign-in", () => {
   });
 
   it("checks required fields before sending anything", async () => {
-    renderApp({ path: "/app/sign-in" });
+    renderApp({ path: "/sign-in" });
     await screen.findByRole("heading", { level: 1, name: "Sign in" });
     const before = backend.log.length;
     const user = userEvent.setup();
@@ -92,7 +92,7 @@ describe("sign-in", () => {
   });
 
   it("asks for the password without asking the server about the number (no enumeration)", async () => {
-    renderApp({ path: "/app/sign-in" });
+    renderApp({ path: "/sign-in" });
     await screen.findByRole("heading", { level: 1, name: "Sign in" });
     const before = backend.log.length;
     const user = userEvent.setup();
@@ -111,7 +111,7 @@ describe("sign-in", () => {
   });
 
   it("signs in with a mobile number: country code added, trunk zero and spacing dropped, Arabic digits accepted", async () => {
-    renderApp({ path: "/app/sign-in" });
+    renderApp({ path: "/sign-in" });
     await screen.findByRole("heading", { level: 1, name: "Sign in" });
     const user = userEvent.setup();
     await user.type(screen.getByRole("textbox", { name: /^Mobile number/ }), "٠١٠ ١٢٣٤ ٥٦٧٨");
@@ -126,7 +126,7 @@ describe("sign-in", () => {
   });
 
   it("uses the chosen country code, and sends an international number as typed", async () => {
-    renderApp({ path: "/app/sign-in" });
+    renderApp({ path: "/sign-in" });
     await screen.findByRole("heading", { level: 1, name: "Sign in" });
     const user = userEvent.setup();
     await user.selectOptions(screen.getByRole("combobox", { name: "Country code" }), "SA");
@@ -144,7 +144,7 @@ describe("sign-in", () => {
   });
 
   it("shows and hides the password without losing it", async () => {
-    renderApp({ path: "/app/sign-in" });
+    renderApp({ path: "/sign-in" });
     await screen.findByRole("heading", { level: 1, name: "Sign in" });
     const user = userEvent.setup();
     await user.type(screen.getByRole("textbox", { name: /^Mobile number/ }), "010 1234 5678");
@@ -161,7 +161,7 @@ describe("sign-in", () => {
   });
 
   it("explains password recovery honestly: the API has none", async () => {
-    renderApp({ path: "/app/sign-in" });
+    renderApp({ path: "/sign-in" });
     await screen.findByRole("heading", { level: 1, name: "Sign in" });
     const user = userEvent.setup();
     await user.type(screen.getByRole("textbox", { name: /^Mobile number/ }), "010 1234 5678");
@@ -187,7 +187,7 @@ describe("sign-in", () => {
   });
 
   it("moves focus to the step heading when the step changes", async () => {
-    renderApp({ path: "/app/sign-in" });
+    renderApp({ path: "/sign-in" });
     const heading = await screen.findByRole("heading", { level: 1, name: "Sign in" });
     const user = userEvent.setup();
     await user.type(screen.getByRole("textbox", { name: /^Mobile number/ }), "010 1234 5678");
@@ -202,7 +202,7 @@ describe("sign-in", () => {
         HttpResponse.json(standardError("rate_limited", "req-429"), { status: 429, headers: { "Retry-After": "30" } }),
       ),
     );
-    renderApp({ path: "/app/sign-in" });
+    renderApp({ path: "/sign-in" });
     await screen.findByRole("heading", { level: 1, name: "Sign in" });
     await fillAndSubmit();
     const alert = await screen.findByRole("alert");
@@ -212,7 +212,7 @@ describe("sign-in", () => {
 
   it("treats a 403 on login as a stale session token and says so", async () => {
     server.use(http.post("*/api/v1/auth/login", () => HttpResponse.json({ success: false, message: "x", errors: [] }, { status: 403 })));
-    renderApp({ path: "/app/sign-in" });
+    renderApp({ path: "/sign-in" });
     await screen.findByRole("heading", { level: 1, name: "Sign in" });
     await fillAndSubmit();
     expect((await screen.findByRole("alert")).textContent).toContain("Your session changed in another tab or window.");
@@ -220,7 +220,7 @@ describe("sign-in", () => {
 
   it("says when the server cannot be reached", async () => {
     server.use(http.get("*/api/v1/auth/csrf", () => HttpResponse.error()));
-    renderApp({ path: "/app/sign-in" });
+    renderApp({ path: "/sign-in" });
     await screen.findByRole("heading", { level: 1, name: "Sign in" });
     await fillAndSubmit();
     expect((await screen.findByRole("alert")).textContent).toContain("You're offline, or the server can't be reached.");
@@ -228,7 +228,7 @@ describe("sign-in", () => {
 
   it("shows the request reference for a server error", async () => {
     server.use(http.post("*/api/v1/auth/login", () => HttpResponse.json(standardError("internal_error", "req-500"), { status: 500 })));
-    renderApp({ path: "/app/sign-in" });
+    renderApp({ path: "/sign-in" });
     await screen.findByRole("heading", { level: 1, name: "Sign in" });
     await fillAndSubmit();
     const alert = await screen.findByRole("alert");
@@ -238,7 +238,7 @@ describe("sign-in", () => {
 
   it("sends a signed-in user away from the sign-in page", async () => {
     backend.signedIn = true;
-    const { app } = renderApp({ path: "/app/sign-in" });
+    const { app } = renderApp({ path: "/sign-in" });
     await screen.findByRole("heading", { level: 1, name: "Welcome, Mona" });
     expect(app.router.state.location.pathname).toBe("/");
   });
@@ -247,7 +247,7 @@ describe("sign-in", () => {
 describe("sign-out", () => {
   async function signedInApp() {
     backend.signedIn = true;
-    const rendered = renderApp({ path: "/app/" });
+    const rendered = renderApp({ path: "/" });
     await screen.findByRole("heading", { level: 1, name: "Welcome, Mona" });
     return rendered;
   }
@@ -295,7 +295,7 @@ describe("sign-out", () => {
 describe("session lifecycle", () => {
   it("a 401 on any later request ends the session and offers to come back", async () => {
     backend.signedIn = true;
-    const { app } = renderApp({ path: "/app/payroll" });
+    const { app } = renderApp({ path: "/payroll" });
     await screen.findByRole("heading", { level: 1, name: "Payroll" });
 
     backend.signedIn = false;
@@ -309,7 +309,7 @@ describe("session lifecycle", () => {
 
   it("follows a sign-out in another tab", async () => {
     backend.signedIn = true;
-    const { app, tab } = renderApp({ path: "/app/" });
+    const { app, tab } = renderApp({ path: "/" });
     await screen.findByRole("heading", { level: 1, name: "Welcome, Mona" });
     backend.signedIn = false;
     tab.receive({ type: "signed-out" });
@@ -319,7 +319,7 @@ describe("session lifecycle", () => {
 
   it("after a sign-in in another tab, drops the stale token and reloads the user", async () => {
     backend.signedIn = true;
-    const { tab } = renderApp({ path: "/app/" });
+    const { tab } = renderApp({ path: "/" });
     await screen.findByRole("heading", { level: 1, name: "Welcome, Mona" });
     await csrf.refresh();
     expect(csrf.current()).toBe("T0");

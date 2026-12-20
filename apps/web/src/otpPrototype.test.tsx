@@ -46,7 +46,7 @@ describe("OtpInput", () => {
 
 describe("OTP prototype (development only)", () => {
   it("is labelled a prototype and never sends, checks or claims verification", async () => {
-    renderApp({ path: "/app/prototype/otp" });
+    renderApp({ path: "/prototype/otp" });
     await screen.findByRole("heading", { level: 1, name: "Verify your phone" });
     expect(screen.getByTestId("prototype-banner").textContent).toMatch(/UI prototype, not connected/);
     expect(screen.getByText("example")).toBeTruthy();
@@ -62,7 +62,7 @@ describe("OTP prototype (development only)", () => {
   });
 
   it("previews the error states with the real messages", async () => {
-    renderApp({ path: "/app/prototype/otp" });
+    renderApp({ path: "/prototype/otp" });
     await screen.findByRole("heading", { level: 1, name: "Verify your phone" });
     const user = userEvent.setup();
     const states = screen.getByRole("radiogroup", { name: "Preview a state" });

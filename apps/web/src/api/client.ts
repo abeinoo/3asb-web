@@ -5,7 +5,10 @@
 import { createWorkPulseClient, fetchCsrfToken } from "@3asb/api/web";
 import { ApiError, fromFetchResult, type ApiResult, type EnvelopeData, type FetchResultLike } from "@3asb/core";
 
-/** Same origin: the SPA is served at /app on the Rails host (FD-03); Vite proxies /api in development. */
+/**
+ * Same origin: the browser calls /api on the page's own origin (FD-32). In production nginx on
+ * 3asb.com passes /api to Rails; in development Vite proxies it. Never a cross-origin API host.
+ */
 function sameOrigin(): string {
   return window.location.origin;
 }

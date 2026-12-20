@@ -25,7 +25,7 @@ for (const locale of LOCALES) {
       });
 
       test("sign-in", async ({ page }) => {
-        await page.goto("/app/sign-in");
+        await page.goto("/sign-in");
         await expect(page.getByRole("heading", { level: 1, name: copy.signIn })).toBeVisible();
         await settle(page);
         await page.screenshot({ path: `${SCREENSHOT_DIR}/sign-in-${locale}-${width}.png`, fullPage: true });
@@ -35,7 +35,7 @@ for (const locale of LOCALES) {
         test.use({ storageState: sessionFile("owner") });
 
         test("home, menu and a section", async ({ page }) => {
-          await page.goto("/app/");
+          await page.goto("/");
           await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
           await settle(page);
           await page.screenshot({ path: `${SCREENSHOT_DIR}/home-${locale}-${width}.png`, fullPage: true });
@@ -56,7 +56,7 @@ for (const locale of LOCALES) {
             await expect(page.getByRole("navigation", { name: copy.nav })).toBeVisible();
           }
 
-          await page.goto("/app/payroll");
+          await page.goto("/payroll");
           await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
           await settle(page);
           if (width === 1280) await page.screenshot({ path: `${SCREENSHOT_DIR}/section-${locale}-${width}.png`, fullPage: true });
@@ -72,7 +72,7 @@ test.describe("dark mode (system preference)", () => {
   for (const locale of LOCALES) {
     test(`${locale}: home stays axe-clean`, async ({ page }) => {
       await useLocale(page, locale);
-      await page.goto("/app/");
+      await page.goto("/");
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await settle(page);
       await page.screenshot({ path: `${SCREENSHOT_DIR}/home-${locale}-1280-dark.png`, fullPage: true });

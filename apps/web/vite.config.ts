@@ -17,8 +17,8 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(railsOrigin)) {
 const devPort = Number(env["VITE_DEV_PORT"] ?? 5173);
 
 export default defineConfig({
-  // Served at /app on the Rails host (FD-03).
-  base: "/app/",
+  // Served at the root of its own origin, https://3asb.com/ (FD-32); nginx passes /api to Rails.
+  base: "/",
   plugins: [react()],
   server: {
     port: devPort,

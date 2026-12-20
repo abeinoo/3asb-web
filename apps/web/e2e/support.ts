@@ -55,7 +55,7 @@ export async function enterPassword(page: Page, locale: Locale, password: string
 export async function signIn(page: Page, locale: Locale, account: Account): Promise<void> {
   const { login, password } = credentials(account);
   const copy = COPY[locale];
-  await page.goto("/app/sign-in");
+  await page.goto("/sign-in");
   await expect(page.getByRole("heading", { level: 1, name: copy.signIn })).toBeVisible();
   await enterEmail(page, locale, login);
   await enterPassword(page, locale, password);

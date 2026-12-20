@@ -16,7 +16,7 @@ describe("permission-driven navigation", () => {
   it("a staff member without permissions sees home and the caller-scoped sections only", async () => {
     backend.signedIn = true;
     backend.me = meContext({ role: "staff", permissions: [] });
-    renderApp({ path: "/app/" });
+    renderApp({ path: "/" });
     await screen.findByRole("heading", { level: 1, name: "Welcome, Mona" });
     expect(navLinks()).toEqual(["Home", "Attendance", "Shifts", "Requests", "Advances", "Adjustments", "Payroll"]);
     expect(screen.queryByRole("link", { name: "Branches" })).toBeNull();
@@ -25,7 +25,7 @@ describe("permission-driven navigation", () => {
   it("permissions from /me add their sections, grouped and labelled", async () => {
     backend.signedIn = true;
     backend.me = meContext({ permissions: ["view_employees", "manage_branches"] });
-    renderApp({ path: "/app/" });
+    renderApp({ path: "/" });
     await screen.findByRole("heading", { level: 1, name: "Welcome, Mona" });
     expect(navLinks()).toEqual([
       "Home",
@@ -44,7 +44,7 @@ describe("permission-driven navigation", () => {
 
   it("marks the current page, moves focus to the page after navigation, and shows an honest placeholder", async () => {
     backend.signedIn = true;
-    renderApp({ path: "/app/" });
+    renderApp({ path: "/" });
     await screen.findByRole("heading", { level: 1, name: "Welcome, Mona" });
     const nav = screen.getAllByRole("navigation", { name: "Main" })[0]!;
     expect(within(nav).getByRole("link", { name: "Home" }).getAttribute("aria-current")).toBe("page");
@@ -60,7 +60,7 @@ describe("permission-driven navigation", () => {
     expect(backend.log.filter((entry) => !entry.includes("/me") && !entry.includes("/auth/"))).toEqual([]);
   });
 
-  it.each(["/app/no-such-section", "/app/a/b/c"])("an unknown address (%s) shows not-found within the shell", async (path) => {
+  it.each(["/no-such-section", "/a/b/c"])("an unknown address (%s) shows not-found within the shell", async (path) => {
     backend.signedIn = true;
     renderApp({ path });
     await screen.findByRole("heading", { level: 1, name: "Page not found" });
@@ -69,7 +69,7 @@ describe("permission-driven navigation", () => {
 
   it("the mobile menu is a labelled dialog that closes when a link is followed", async () => {
     backend.signedIn = true;
-    renderApp({ path: "/app/" });
+    renderApp({ path: "/" });
     await screen.findByRole("heading", { level: 1, name: "Welcome, Mona" });
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Menu" }));
@@ -82,7 +82,7 @@ describe("permission-driven navigation", () => {
   it("the home summary shows /me facts: business, business date (not the device date), access", async () => {
     backend.signedIn = true;
     backend.me = meContext({ role: "staff", permissions: [] });
-    renderApp({ path: "/app/" });
+    renderApp({ path: "/" });
     await screen.findByRole("heading", { level: 1, name: "Welcome, Mona" });
     const summary = screen.getByRole("region", { name: "Synthetic Trading Co." });
     expect(summary.textContent).toContain("Wednesday, December 16, 2026");
