@@ -3,7 +3,13 @@ set -Eeuo pipefail
 
 # Deploy the 3asb React frontend from this Mac to the production server.
 # Builds locally, uploads to a unique staging directory, creates a release,
-# switches the current symlink atomically, and rolls back on frontend HTTP failure.
+# switches the current symlink atomically, and rolls back unless the live site
+# serves exactly this build.
+#
+# Deploys only a clean checkout of origin/main (FD-41). With local work in the usual
+# checkout, deploy from a separate worktree:
+#   git fetch origin && git worktree add --detach ../3asb-deploy origin/main
+#   cd ../3asb-deploy && npm ci && ./deploy-3asb.sh
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$APP_DIR"
@@ -16,15 +22,63 @@ REMOTE_INCOMING="${REMOTE_BASE}/incoming-${RELEASE_ID}"
 REMOTE_RELEASE="${REMOTE_BASE}/releases/${RELEASE_ID}"
 LOCAL_DIST="${APP_DIR}/apps/web/dist"
 
+# BEGIN deploy-source-check
+# Only the merged main commit, unmodified, may be built for production: HEAD must be origin/main
+# (just fetched), with no tracked or untracked changes. Settings that would override
+# apps/web/.env.production (.env.production.local, exported VITE_* variables) are refused too.
+verify_deploy_source() {
+  local repo="$1"
+  local head upstream dirty vars
+
+  if ! git -C "$repo" fetch --quiet origin main; then
+    echo "ERROR: Deploy source check failed: could not fetch origin/main." >&2
+    return 1
+  fi
+  head="$(git -C "$repo" rev-parse --verify --quiet HEAD)" || head=""
+  upstream="$(git -C "$repo" rev-parse --verify --quiet origin/main)" || upstream=""
+  if [[ -z "$head" || -z "$upstream" ]]; then
+    echo "ERROR: Deploy source check failed: cannot resolve HEAD or origin/main." >&2
+    return 1
+  fi
+  if [[ "$head" != "$upstream" ]]; then
+    echo "ERROR: Deploy source check failed: HEAD (${head}) is not origin/main (${upstream})." >&2
+    echo "       Deploy only the merged main commit, for example from a clean worktree (see the top of this script)." >&2
+    return 1
+  fi
+  if ! dirty="$(git -C "$repo" status --porcelain --untracked-files=all)"; then
+    echo "ERROR: Deploy source check failed: git status did not run." >&2
+    return 1
+  fi
+  if [[ -n "$dirty" ]]; then
+    echo "ERROR: Deploy source check failed: the checkout has local changes, which would enter the build:" >&2
+    printf '%s\n' "$dirty" >&2
+    return 1
+  fi
+  if [[ -e "${repo}/apps/web/.env.production.local" ]]; then
+    echo "ERROR: Deploy source check failed: apps/web/.env.production.local exists and would override apps/web/.env.production." >&2
+    return 1
+  fi
+  # Names only, never values.
+  vars="$(env | sed -n 's/^\(VITE_[A-Za-z0-9_]*\)=.*/\1/p')"
+  if [[ -n "$vars" ]]; then
+    echo "ERROR: Deploy source check failed: exported VITE_ variables would override the env files:" >&2
+    printf '       %s\n' $vars >&2
+    return 1
+  fi
+  echo "Deploy source check passed: clean checkout of origin/main at ${head}."
+}
+# END deploy-source-check
+
 echo "== 3asb frontend deployment =="
 echo "Branch: $(git branch --show-current 2>/dev/null || echo unknown)"
 echo "Commit: $(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 
-if [[ -n "$(git status --porcelain 2>/dev/null || true)" ]]; then
-  echo
-  echo "WARNING: Local changes will be included in this build:"
-  git status --short
-fi
+echo
+echo "== Checking deploy source =="
+verify_deploy_source "$APP_DIR" || {
+  echo "Deployment stopped before the build. Nothing was deployed." >&2
+  exit 1
+}
 
 for cmd in npm rsync ssh curl; do
   command -v "$cmd" >/dev/null 2>&1 || { echo "ERROR: Missing command: $cmd"; exit 1; }
@@ -142,12 +196,63 @@ echo "PREVIOUS_RELEASE=${previous}"
 echo "NEW_RELEASE=${release}"
 REMOTE_SCRIPT
 
+# BEGIN live-release-check
+# The live site must serve exactly this build: index.html and every file in assets/, byte for byte,
+# and /sign-in must load. HTTP 200 on / alone does not prove the new release is the one served.
+verify_live_release() (
+  site="$1"
+  dist="$2"
+  tmp="$(mktemp -d)" || exit 1
+  trap 'rm -rf "$tmp"' EXIT
+
+  fetch() { # url, output file; prints the HTTP status ("000" when nothing answered)
+    curl -L -sS -o "$2" -w '%{http_code}' --max-time 20 -H 'Cache-Control: no-cache' "$1" 2>/dev/null || true
+  }
+
+  code="$(fetch "${site}/" "${tmp}/index.html")"
+  if [[ "$code" != "200" ]] || ! cmp -s "${tmp}/index.html" "${dist}/index.html"; then
+    echo "Live check: ${site}/ (HTTP ${code}) does not serve this build's index.html." >&2
+    exit 1
+  fi
+  code="$(fetch "${site}/sign-in" "${tmp}/sign-in.html")"
+  if [[ "$code" != "200" ]]; then
+    echo "Live check: ${site}/sign-in answered HTTP ${code}." >&2
+    exit 1
+  fi
+  count=0
+  for file in "${dist}"/assets/*; do
+    [[ -f "$file" ]] || continue
+    name="${file##*/}"
+    code="$(fetch "${site}/assets/${name}" "${tmp}/asset")"
+    if [[ "$code" != "200" ]] || ! cmp -s "${tmp}/asset" "$file"; then
+      echo "Live check: ${site}/assets/${name} (HTTP ${code}) is not this build's file." >&2
+      exit 1
+    fi
+    count=$((count + 1))
+  done
+  if [[ "$count" -eq 0 ]]; then
+    echo "Live check: this build has no assets to compare." >&2
+    exit 1
+  fi
+  echo "Live check passed: ${site} serves this build (index.html and ${count} assets, byte for byte)."
+)
+# END live-release-check
+
 echo
 echo "== Checking public frontend =="
-http_code="$(curl -L -sS -o /dev/null -w '%{http_code}' --max-time 20 "${SITE_URL}/" || true)"
-echo "Frontend HTTP: ${http_code}"
+live_ok=false
+for attempt in 1 2 3; do
+  if verify_live_release "$SITE_URL" "$LOCAL_DIST"; then
+    live_ok=true
+    break
+  fi
+  if [[ "$attempt" -lt 3 ]]; then
+    echo "Retrying the live check in 5 seconds..."
+    sleep 5
+  fi
+done
 
-if [[ "$http_code" != "200" ]]; then
+if [[ "$live_ok" != "true" ]]; then
   echo "ERROR: Frontend check failed. Rolling back..."
   ssh "$SERVER" "bash -s -- '${REMOTE_BASE}' '${RELEASE_ID}'" <<'ROLLBACK_SCRIPT'
 set -Eeuo pipefail
@@ -164,6 +269,8 @@ ln -s "$previous" "$link"
 mv -Tf "$link" "${base}/current"
 echo "Rolled back to: $(readlink -f "${base}/current")"
 ROLLBACK_SCRIPT
+  rollback_code="$(curl -L -sS -o /dev/null -w '%{http_code}' --max-time 20 "${SITE_URL}/" || true)"
+  echo "Frontend HTTP after rollback: ${rollback_code}"
   exit 1
 fi
 
