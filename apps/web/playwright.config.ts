@@ -10,8 +10,14 @@ const workPulseOrigin = process.env["E2E_WORK_PULSE_ORIGIN"] ?? "http://127.0.0.
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(workPulseOrigin) || workPulseOrigin.endsWith(":3000")) {
   throw new Error(`E2E_WORK_PULSE_ORIGIN must be a loopback origin other than port 3000, not ${workPulseOrigin}`);
 }
-/** Its own Vite server, never one that is already running (such as a preview the owner is using). */
-const vitePort = 5174;
+/**
+ * Its own Vite server, never one that is already running (such as a preview the owner is using).
+ * E2E_VITE_PORT moves it when 5174 is taken; 5173 (the usual developer server) is refused.
+ */
+const vitePort = Number(process.env["E2E_VITE_PORT"] ?? 5174);
+if (!Number.isInteger(vitePort) || vitePort < 1024 || vitePort > 65535 || vitePort === 5173) {
+  throw new Error(`E2E_VITE_PORT must be a free port from 1024 to 65535 other than 5173, not ${process.env["E2E_VITE_PORT"]}`);
+}
 
 /**
  * End-to-end suite against a REAL local Work Pulse (architecture §8): CSRF and
