@@ -1248,6 +1248,7 @@ rollback. Nothing in it reaches the server, GitHub or Google.
 - It now reads `asset="${ref#*=\"}"`, inside a `remote-asset-check` block.
 - Tests run that block against a release folder: every asset present passes; a missing or empty referenced asset,
   or a missing `index.html`, stops the deploy. The old line failed the valid case.
+
 ## FD-42: Production builds publish no source maps
 
 **Date:** 2026-12-21. **Status:** implemented on `fix/disable-production-sourcemaps`, pre-merge (owner-approved).
