@@ -2,6 +2,8 @@
 node_modules/
 .env
 .env.*
+# Committed: the production build's public settings (no secrets; see the file).
+!apps/web/.env.production
 .claude/settings.local.json
 apps/web/dist/
 apps/web/test-results/

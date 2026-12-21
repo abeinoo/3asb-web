@@ -337,6 +337,43 @@ describe("Continue with Google: refusals and failures", () => {
     expect(sessionBodies()).toEqual([]);
   });
 
+  it("sends the nonce this attempt was given, and Work Pulse's 401 for a different nonce signs no one in", async () => {
+    const view = await openSignIn();
+    const visit = await pressGoogle();
+    // The nonce Google was asked to sign is the one Work Pulse issued for this attempt.
+    expect(visit.searchParams.get("nonce")).toBe([...backend.googleNonces.keys()].at(-1));
+    const saved = JSON.parse(window.sessionStorage.getItem(STORE_KEY) ?? "{}") as Record<string, unknown>;
+    window.sessionStorage.setItem(STORE_KEY, JSON.stringify({ ...saved, nonce: "nonce-never-issued" }));
+    await returnFromGoogle(view, visit);
+    const alert = await failWith("We couldn't confirm your Google sign-in.");
+    expect(alert.textContent).not.toContain("Reference");
+    expect(sessionBodies()).toEqual([{ id_token: TEST_GOOGLE_ID_TOKEN, nonce: "nonce-never-issued" }]);
+    expect(backend.signedIn).toBe(false);
+  });
+
+  it("sends nothing when the saved round trip has no nonce", async () => {
+    const view = await openSignIn();
+    const visit = await pressGoogle();
+    const saved = JSON.parse(window.sessionStorage.getItem(STORE_KEY) ?? "{}") as Record<string, unknown>;
+    delete saved["nonce"];
+    window.sessionStorage.setItem(STORE_KEY, JSON.stringify(saved));
+    await returnFromGoogle(view, visit);
+    await failWith("We couldn't confirm your Google sign-in.");
+    expect(sessionBodies()).toEqual([]);
+  });
+
+  it("shows the generic failure when Work Pulse no longer accepts the nonce (used on the server)", async () => {
+    const view = await openSignIn();
+    const visit = await pressGoogle();
+    const issued = backend.googleNonces.get(visit.searchParams.get("nonce") ?? "");
+    expect(issued).toBeDefined();
+    issued!.used = true; // Work Pulse answers the same opaque 401 for a spent or expired nonce
+    await returnFromGoogle(view, visit);
+    await failWith("We couldn't confirm your Google sign-in.");
+    expect(sessionBodies()).toHaveLength(1);
+    expect(backend.signedIn).toBe(false);
+  });
+
   it("treats a Google error other than a closed chooser as a failed sign-in", async () => {
     const view = await openSignIn();
     const visit = await pressGoogle();
