@@ -190,9 +190,30 @@ function onboardingHandlers() {
     ),
     write("/api/v1/registration_requests", () => HttpResponse.json(otpChallenge("reg-challenge"), { status: 202 })),
     write("/api/v1/registration_requests/resend", () => HttpResponse.json(otpChallenge("reg-challenge-2"), { status: 202 })),
+    ...statusHandlers(),
     write("/api/v1/registration_requests/verify", (body) =>
       body["otp_code"] === TEST_OTP_CODE ? HttpResponse.json(standardSuccess({ status: "submitted" }), { status: 202 }) : otpFailure("invalid"),
     ),
+  ];
+}
+
+/**
+ * The four read-only challenge status operations (Work Pulse PR #292). By default each
+ * echoes the caller's token with a settled delivery (nothing to poll); tests that need
+ * progress override them with server.use(). The two /me flows need the session, as in
+ * Work Pulse: no session → 401.
+ */
+function statusHandlers() {
+  const answer = (body: Record<string, unknown>, overrides: Record<string, unknown> = {}) =>
+    HttpResponse.json(otpChallenge(String(body["challenge_token"]), { delivery_state: "delivered", delivery_channel: "sms", ...overrides }));
+  const signedIn = (respond: (body: Record<string, unknown>) => Response) => (body: Record<string, unknown>) =>
+    backend.signedIn ? respond(body) : HttpResponse.json(standardError("unauthenticated", "req-401"), { status: 401 });
+  return [
+    // Activation never discloses progress: always "queued" on the channel asked for.
+    write("/api/v1/auth/activation/status", (body) => answer(body, { delivery_state: "queued", delivery_channel: "sms" })),
+    write("/api/v1/registration_requests/status", (body) => answer(body)),
+    write("/api/v1/me/contact_verifications/status", signedIn((body) => answer(body))),
+    write("/api/v1/me/contact_changes/status", signedIn((body) => answer(body))),
   ];
 }
 
