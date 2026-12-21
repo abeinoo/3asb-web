@@ -1248,3 +1248,25 @@ rollback. Nothing in it reaches the server, GitHub or Google.
 - It now reads `asset="${ref#*=\"}"`, inside a `remote-asset-check` block.
 - Tests run that block against a release folder: every asset present passes; a missing or empty referenced asset,
   or a missing `index.html`, stops the deploy. The old line failed the valid case.
+
+## FD-42: Production builds publish no source maps
+
+**Date:** 2026-12-21. **Status:** implemented on `fix/disable-production-sourcemaps`, pre-merge (owner-approved).
+
+**Context.**
+- `main` had `build.sourcemap: true`, so `npm run web:build` emitted a `.map` file for every chunk, about 2.8 MB
+  for the main bundle, carrying the full frontend source.
+- The releases served so far were built from the owner's checkout, which had an uncommitted `sourcemap: false`.
+- Once FD-41 required deploys from clean `origin/main`, the first such build would have started publishing the
+  source.
+
+**Decision.** `apps/web/vite.config.ts` sets `sourcemap: false`. This is the owner's change, committed as is.
+
+**Test.** `tooling/web-build.test.mjs` runs a real production build with the app's Vite config into a temporary
+folder. It fails on any `.map` file or `sourceMappingURL` comment. It failed with `sourcemap: true` and passes with
+`false`.
+
+**Trade-off.** Production stack traces point into minified code. If maps are needed later, they should go to an
+error-reporting service, not be served publicly.
+
+**Where:** `apps/web/vite.config.ts`, `tooling/web-build.test.mjs` (new).

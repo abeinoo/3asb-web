@@ -32,5 +32,5 @@ export default defineConfig({
     },
   },
   preview: { port: 4173, strictPort: true },
-  build: { target: ["safari17.2", "chrome120", "firefox121"], sourcemap: true },
+  build: { target: ["safari17.2", "chrome120", "firefox121"], sourcemap: false },
 });
