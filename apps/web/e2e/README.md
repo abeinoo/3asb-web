@@ -43,7 +43,8 @@ cd ~/RubymineProjects/WorkPulse
 DB_NAME=work_pulse_3asb_e2e SOLID_QUEUE_IN_PUMA=false bin/rails server -b 127.0.0.1 -p 3001 -P tmp/pids/e2e-3001.pid
 
 # Terminal 2: the suite. Playwright starts its own Vite dev server on port 5174 (never an existing
-# one), which proxies /api to E2E_WORK_PULSE_ORIGIN (default http://127.0.0.1:3001; port 3000 is refused).
+# one; set E2E_VITE_PORT when 5174 is taken, 5173 is refused), which proxies /api to
+# E2E_WORK_PULSE_ORIGIN (default http://127.0.0.1:3001; port 3000 is refused).
 cd ~/RubymineProjects/3asb-web
 E2E_CREDENTIALS_JSON="$(cat ~/.config/3asb/e2e-credentials.json)" npm run e2e
 ```
@@ -58,6 +59,30 @@ E2E_CREDENTIALS_JSON="$(cat ~/.config/3asb/e2e-credentials.json)" npm run e2e
   - Running the whole suite twice within 5 minutes hits the limit. Restarting Rails clears it, because the
     development cache is in memory.
 - **Saved sessions** are written to `e2e/.auth/`, which is gitignored.
+
+### One-time-code status (`otp-status.spec.ts`)
+
+Skipped unless `E2E_WORK_PULSE_DIR` names the Work Pulse checkout that serves the E2E database: the spec
+seeds synthetic challenges there with `bin/rails runner` (`work-pulse/seed_otp_challenges.rb`, which refuses
+any database but `work_pulse_3asb_e2e`) and moves their delivery state with `psql`.
+
+- **Why the start is answered by the test.** Development cannot switch an OTP flow on (the fake messaging
+  adapter is live only in Rails' test environment), so `POST /registration_requests` is answered with the body
+  real Rails gives for a seeded challenge. Link resolve, every status read, verify and resend are real.
+- **Encryption keys.** Challenges encrypt their destination, so Rails (Terminal 1) and the suite both need the
+  same throwaway `ACTIVE_RECORD_ENCRYPTION_*` keys, kept outside the repository, for example in
+  `~/.config/3asb/e2e-encryption.env` (`source` it in both terminals). Never reuse real keys.
+- **Rate limit.** Work Pulse allows 60 status reads per 15 minutes per IP. Run the 2-minute test on its own,
+  after restarting Rails:
+
+```bash
+cd ~/RubymineProjects/3asb-web/apps/web
+source ~/.config/3asb/e2e-encryption.env
+export E2E_WORK_PULSE_DIR=~/RubymineProjects/WorkPulse E2E_CREDENTIALS_JSON="$(cat ~/.config/3asb/e2e-credentials.json)"
+npx playwright test --grep-invert @long                         # the whole suite but the 2-minute test
+# restart Terminal 1, then:
+npx playwright test e2e/otp-status.spec.ts --grep @long
+```
 
 ## Clean up
 
