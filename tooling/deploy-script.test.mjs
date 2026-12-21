@@ -296,3 +296,46 @@ describe("deploy-3asb.sh: live release check", () => {
     expect(result.output).toContain("HTTP 000");
   });
 });
+
+describe("deploy-3asb.sh: asset check on the server, before current is switched", () => {
+  const INDEX = [
+    '<link rel="icon" type="image/svg+xml" href="/assets/favicon-ar-D-aA__u9.svg" />',
+    '<script type="module" crossorigin src="/assets/index-CNfPo27r.js"></script>',
+    '<link rel="stylesheet" crossorigin href="/assets/index-DfDSyfgI.css">',
+  ].join("\n");
+  const ASSETS = ["favicon-ar-D-aA__u9.svg", "index-CNfPo27r.js", "index-DfDSyfgI.css"];
+
+  /** A release directory as the server holds it after the copy from incoming/. */
+  function release(change = () => {}) {
+    const dir = join(scratch, `release-${Math.random()}`);
+    mkdirSync(join(dir, "assets"), { recursive: true });
+    writeFileSync(join(dir, "index.html"), INDEX);
+    for (const name of ASSETS) writeFileSync(join(dir, "assets", name), `/* ${name} */`);
+    change(dir);
+    return dir;
+  }
+  const check = (dir) => bash([], `release="${dir}"\n${block("remote-asset-check")}\necho "ASSET_CHECK_PASSED"`);
+
+  it("passes a release whose index.html references only assets that exist (src and href, quoted)", async () => {
+    const result = await check(release());
+    expect(result.code).toBe(0);
+    expect(result.output).toContain("ASSET_CHECK_PASSED");
+    expect(result.output).not.toContain("ERROR");
+  });
+
+  it.each([
+    ["a referenced asset is missing", (dir) => rmSync(join(dir, "assets/index-CNfPo27r.js")), "/assets/index-CNfPo27r.js"],
+    ["a referenced asset is empty", (dir) => writeFileSync(join(dir, "assets/index-DfDSyfgI.css"), ""), "/assets/index-DfDSyfgI.css"],
+  ])("stops when %s, naming it without quotes", async (_case, change, asset) => {
+    const result = await check(release(change));
+    expect(result.code).toBe(1);
+    expect(result.output).toContain(`ERROR: Missing referenced asset: ${asset}\n`);
+    expect(result.output).not.toContain("ASSET_CHECK_PASSED");
+  });
+
+  it("stops when index.html is missing", async () => {
+    const result = await check(release((dir) => rmSync(join(dir, "index.html"))));
+    expect(result.code).not.toBe(0);
+    expect(result.output).not.toContain("ASSET_CHECK_PASSED");
+  });
+});

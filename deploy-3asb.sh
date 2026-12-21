@@ -177,15 +177,18 @@ chown -R root:root "$release"
 find "$release" -type d -exec chmod 755 {} \;
 find "$release" -type f -exec chmod 644 {} \;
 
+# BEGIN remote-asset-check
+# Every asset index.html references must exist, non-empty, before current is switched.
 test -s "${release}/index.html"
 grep -oE '(src|href)="/assets/[^"]+' "${release}/index.html" |
 while IFS= read -r ref; do
-  asset="${ref#*=}"
+  asset="${ref#*=\"}"   # src="/assets/x" -> /assets/x (without the quote)
   test -s "${release}${asset}" || {
     echo "ERROR: Missing referenced asset: ${asset}"
     exit 1
   }
 done
+# END remote-asset-check
 
 printf '%s' "$previous" > "${base}/.previous-${release_id}"
 link="${base}/current.new-${release_id}"

@@ -1240,3 +1240,11 @@ checks the order in the script: source check, build, client ID guard, first remo
 rollback. Nothing in it reaches the server, GitHub or Google.
 
 **Where:** `deploy-3asb.sh`, `tooling/deploy-script.test.mjs` (new).
+
+**Correction, 2026-12-21: the server-side asset check.** The first deploy of `7842185` stopped on the server before
+`current` was switched, with `Missing referenced asset: "/assets/favicon-…svg`.
+- The check, part of the script before FD-41, read `asset="${ref#*=}"` on `href="/assets/…`. That left the opening
+  quote, so it reported every release as broken. Earlier attempts left unused release folders the same way.
+- It now reads `asset="${ref#*=\"}"`, inside a `remote-asset-check` block.
+- Tests run that block against a release folder: every asset present passes; a missing or empty referenced asset,
+  or a missing `index.html`, stops the deploy. The old line failed the valid case.
