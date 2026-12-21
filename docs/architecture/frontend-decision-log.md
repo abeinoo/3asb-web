@@ -1139,3 +1139,74 @@ header or the mobile menu. `/account` is no longer a route; it now reads as an u
 - Sessions and sign-out
 - Work Pulse's automatic linking on first Google sign-in
 - The backend's external-identity endpoints, which are not touched and are simply no longer called by 3asb
+
+## FD-40: Production builds use the production Google client (fix for `redirect_uri_mismatch`)
+
+**Date:** 2026-12-21. **Status:** pre-merge. Implemented on `fix/google-sign-in-production-client-id` and awaiting
+owner review; not merged, not deployed. Real Google sign-in on https://3asb.com is still to be confirmed after a deploy.
+
+**Symptom.** On https://3asb.com, Continue with Google ended on Google's page with `Error 400: redirect_uri_mismatch`
+for `https://3asb.com/sign-in`, although that URI is an authorized redirect URI of the production web client
+(`914158317178-hv85hs1q…`).
+
+**Root cause.** The live bundle (`/assets/index-JBh8BT99.js`, checked 2026-12-21) carried the **development**
+client ID `914158317178-rabvup69…`, not the production one.
+- The production bundle is built on a developer machine (`npm run web:build`), and Vite also loads the
+  gitignored `apps/web/.env.local` in production mode. That file holds the development client ID.
+- Google checks `redirect_uri` against the redirect URIs of the client named in `client_id`. The
+  development client does not list `https://3asb.com/sign-in`, so Google refused before any sign-in.
+- Had Google let it through, Work Pulse would have refused the token anyway (401). Its audience would be the
+  development client, which production's `GOOGLE_SIGN_IN_CLIENT_IDS` does not list.
+- The FD-38 flow itself was not at fault. Its `redirect_uri` (`<origin>/sign-in`) is exactly the registered one.
+
+**Decision.**
+1. `apps/web/.env.production` holds the production client ID and is meant to be tracked in git; `.gitignore` has
+   an exception for it (`!apps/web/.env.production`). Its one setting is
+   `VITE_GOOGLE_CLIENT_ID=914158317178-hv85hs1q0mu4qkng9o7vsocree2u0fe3.apps.googleusercontent.com`.
+   Vite gives it precedence over `.env.local` for `vite build`, and the dev server (mode `development`) does
+   not read it. Checked with Vite's `loadEnv`: development resolves the development client and production the
+   production client. A fresh build's `dist` contains only the production client ID.
+2. A client ID is a public identifier, sent to Google in every sign-in URL. No client secret exists for this
+   flow, and none may be put in a `VITE_` variable.
+3. The flow stays the FD-38 OpenID Connect redirect (`response_type=id_token` with the Work Pulse nonce). Google
+   Identity Services was re-evaluated against Google's documentation and still cannot meet the contract with one
+   press:
+   - `initialize({ nonce })` fixes the nonce before Google's button renders, and only a press on that button
+     opens the chooser for an ID token. Rendering it on page load would spend the rate-limited nonce on every
+     visit (FD-34 decision 2), and fetching the nonce on the press means a second press (FD-34).
+   - `prompt()` (One Tap or FedCM) may show nothing: no Google session, the person dismissed it, or a browser
+     setting. That makes it unfit as the only way in.
+   - GIS `ux_mode: "redirect"` POSTs the credential to a server `login_uri`. That is a backend contract
+     change, and out of scope.
+   - Google still documents the `id_token` response type for its OpenID Connect endpoint. Its "legacy"
+     warning covers access tokens from the OAuth implicit grant. Here the token is an ID token, bound to the
+     Work Pulse nonce and audience and verified by Work Pulse, and it leaves the address at once.
+4. If Google ever retires the `id_token` response type, the replacement is the authorization-code flow with
+   PKCE. It needs a Work Pulse token-exchange endpoint and a client secret on the server, so it is a backend
+   change.
+5. `deploy-3asb.sh` checks the build before anything leaves this machine. The guard sits between the
+   `BEGIN google-client-id-guard` and `END google-client-id-guard` markers, and the script calls it right after
+   `npm run web:build` and the build-output check:
+   - It searches every file of `apps/web/dist`: `index.html` and every asset, not one bundle.
+   - It requires the production client ID (`914158317178-hv85hs1q0mu4qkng9o7vsocree2u0fe3`).
+   - It rejects the development client ID (prefix `914158317178-rabvup69`).
+   - It also fails when `assets/` is missing or empty, or when a file cannot be read. Only grep's clean exit
+     codes count: 0 for found, 1 for not found.
+   - On any failure the script exits before the first remote step (`ssh … mkdir`). Nothing is uploaded, no
+     release is created, and the live release is not switched.
+   - It catches values that take precedence over `.env.production` (an exported `VITE_GOOGLE_CLIENT_ID` or an
+     `.env.production.local`) unless they hold the production ID.
+   - The script holds its own copy of the production ID on purpose: it is a second source, not a reading of the
+     file it checks. If the production client ever changes, update both, or deploys stop.
+
+**Google Cloud (owner, unchanged).** Each client lists the redirect URIs of the origins that use it:
+- the production client: `https://3asb.com/sign-in`
+- the development client: `http://localhost:5173/sign-in` and `http://localhost:5174/sign-in`
+
+**Where:**
+- `apps/web/.env.production` (new)
+- `.gitignore`
+- `apps/web/src/auth/google/config.ts` (comment only)
+- `apps/web/src/googleSignIn.test.tsx` (three nonce tests: a nonce Work Pulse never issued, a saved round trip with
+  no nonce, a nonce already used on the server)
+- `deploy-3asb.sh` (the client ID guard)
