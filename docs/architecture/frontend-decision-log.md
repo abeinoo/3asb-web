@@ -1210,3 +1210,33 @@ client ID `914158317178-rabvup69…`, not the production one.
 - `apps/web/src/googleSignIn.test.tsx` (three nonce tests: a nonce Work Pulse never issued, a saved round trip with
   no nonce, a nonce already used on the server)
 - `deploy-3asb.sh` (the client ID guard)
+
+## FD-41: The deploy script deploys only clean `origin/main` and checks the live release byte for byte
+
+**Date:** 2026-12-21. **Status:** implemented on `fix/deploy-script-safety`, pre-merge; follows FD-40 (PR #5, merged as
+`c20502f`).
+
+**Context.** The FD-40 audit found two risks in `deploy-3asb.sh`:
+- It built whatever was checked out, including uncommitted changes and any branch, and only printed a warning.
+- After switching the release it checked only that `/` answered HTTP 200, which an old or broken release also does.
+
+**Decision (owner-authorized as part of the FD-40 deployment).**
+1. **Source check, before the prompt and the build** (block `deploy-source-check`). The deploy stops unless all of
+   these hold:
+   - after `git fetch origin main`, `HEAD` is exactly `origin/main`, on the branch or detached;
+   - `git status --porcelain --untracked-files=all` is empty;
+   - `apps/web/.env.production.local` does not exist;
+   - no `VITE_*` variable is exported. Only the names are printed, never the values.
+
+   With local work in the usual checkout, deploy from a separate worktree; the script's header shows how. The
+   FD-40 client ID guard is unchanged, and still runs after the build and before any upload.
+2. **Live check, after the release switch** (block `live-release-check`). The live site must serve this build's
+   `index.html` and every file in `assets/`, byte for byte, and `/sign-in` must answer 200. The check runs up to
+   three times, five seconds apart. If it still fails, the existing rollback restores the previous release.
+
+**Tests.** `tooling/deploy-script.test.mjs` runs in `npm test`, so CI runs it too. It cuts each block out of the
+script and runs it in bash against fixtures: local bare git repositories, and an HTTP server on 127.0.0.1. It also
+checks the order in the script: source check, build, client ID guard, first remote step, upload, live check, then
+rollback. Nothing in it reaches the server, GitHub or Google.
+
+**Where:** `deploy-3asb.sh`, `tooling/deploy-script.test.mjs` (new).
