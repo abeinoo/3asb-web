@@ -46,17 +46,21 @@ notifications, password reset. These stay as links to the Rails pages (FD-19), n
 | `resolveRegistrationLink` | POST | `/registration_links/resolve` | legacy | – | – | 200 404 429 | Later (needs `features.otp`) | CG-001 |
 | `createRegistrationRequest` | POST | `/registration_requests` | legacy | – | – | 202 404 422 429 | Later (needs `features.otp`) | CG-001 |
 | `resendRegistrationCode` | POST | `/registration_requests/resend` | legacy | – | – | 202 422 429 | Later (needs `features.otp`) | CG-001 |
+| `getRegistrationChallengeStatus` | POST | `/registration_requests/status` | legacy | – | – | 200 422 429 | Wired: the join code step polls it (FD-43) | – |
 | `verifyRegistrationRequest` | POST | `/registration_requests/verify` | legacy | – | – | 202 422 429 | Later (needs `features.otp`) | CG-001 |
 | `startActivation` | POST | `/auth/activation` | legacy | – | – | 202 422 429 | Later (needs `features.otp`) | CG-001 |
 | `resendActivationCode` | POST | `/auth/activation/resend` | legacy | – | – | 202 422 429 | Later (needs `features.otp`) | CG-001 |
+| `getActivationChallengeStatus` | POST | `/auth/activation/status` | legacy | – | – | 200 422 429 | API call only, not polled: its answer never changes between sends (FD-43) | – |
 | `verifyActivationCode` | POST | `/auth/activation/verify` | legacy | – | – | 200 422 429 | Later (needs `features.otp`) | CG-001 |
 | `completeActivation` | POST | `/auth/activation/complete` | legacy | – | – | 200 422 429 | Later (needs `features.otp`) | CG-001 |
 | `getMe` | GET | `/me` | legacy | – | – | 200 401 | Phase 2 | Standard envelope, though not marked `x-contract: standard` (architecture §2.2) |
 | `startContactChange` | POST | `/me/contact_changes` | legacy | – | – | 202 401 422 429 | Later (needs `features.otp`) | CG-001 |
 | `resendContactChangeCode` | POST | `/me/contact_changes/resend` | legacy | – | – | 202 401 422 429 | Later (needs `features.otp`) | CG-001 |
+| `getContactChangeChallengeStatus` | POST | `/me/contact_changes/status` | legacy | – | – | 200 401 422 429 | API call ready; no screen yet (Later, needs `features.otp`; FD-43) | – |
 | `confirmContactChange` | POST | `/me/contact_changes/confirm` | legacy | – | – | 200 401 422 429 | Later (needs `features.otp`) | CG-001 |
 | `startContactVerification` | POST | `/me/contact_verifications` | legacy | – | – | 202 401 422 429 | Later (needs `features.otp`) | CG-001 |
 | `resendContactVerificationCode` | POST | `/me/contact_verifications/resend` | legacy | – | – | 202 401 422 429 | Later (needs `features.otp`) | CG-001 |
+| `getContactVerificationChallengeStatus` | POST | `/me/contact_verifications/status` | legacy | – | – | 200 401 422 429 | API call ready; no screen yet (Later, needs `features.otp`; FD-43) | – |
 | `confirmContactVerification` | POST | `/me/contact_verifications/confirm` | legacy | – | – | 200 401 422 429 | Later (needs `features.otp`) | CG-001 |
 | `createApiTokens` | POST | `/auth/tokens` | legacy | – | – | 201 401 429 | Native (blocked, FD-13/14) | CG-001 |
 | `refreshApiTokens` | POST | `/auth/tokens/refresh` | legacy | – | – | 200 401 429 | Native (blocked, FD-13/14) | CG-001 |

@@ -5,6 +5,7 @@ import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { FieldError, Form, Input, Label, TextField } from "react-aria-components";
 import {
   createRegistrationRequest,
+  getRegistrationStatus,
   resendRegistrationCode,
   resolveRegistrationLink,
   verifyRegistrationRequest,
@@ -223,6 +224,8 @@ export function JoinScreen() {
           challenge={step.challenge}
           verify={verifyRegistrationRequest}
           resend={resendRegistrationCode}
+          // Polls while the code is on its way: progress, a WhatsApp → SMS fallback and the current expiry.
+          fetchStatus={getRegistrationStatus}
           onVerified={() => setStep({ name: "submitted" })}
           onRestart={restart}
         />

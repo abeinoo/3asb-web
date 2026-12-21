@@ -12,12 +12,17 @@
  * Every write here needs the CSRF token (FD-03): it is fetched before the first
  * call and re-read after activation signs the user in, because sign-in rotates it.
  */
-import type { MeContext } from "@3asb/api";
+import type { components, MeContext } from "@3asb/api";
 import { ApiError, unwrap, type ApiSuccess } from "@3asb/core";
 import { api, call, csrf } from "./client";
 import { fetchMe } from "./session";
 
-export type OtpChannel = "sms" | "whatsapp" | "email";
+export type OtpChannel = components["schemas"]["OtpChallengeData"]["channel"];
+/** Progress of the current code (OtpChallengeData.delivery_state). */
+export type DeliveryState = components["schemas"]["OtpChallengeData"]["delivery_state"];
+
+const CHANNELS: readonly string[] = ["sms", "whatsapp", "email"] satisfies OtpChannel[];
+const DELIVERY_STATES: readonly string[] = ["queued", "submitted", "delivered", "failed"] satisfies DeliveryState[];
 
 /** The prose-documented OtpChallenge fields this UI uses (CG-001). */
 export interface OtpChallenge {
@@ -26,12 +31,22 @@ export interface OtpChallenge {
   destinationHint: string | null;
   /** When the next resend is allowed. Null when absent or unreadable. */
   resendAvailableAt: Date | null;
-  /** When the current code stops working. Null when absent or unreadable. */
+  /**
+   * When the current code stops working: authoritative, and it MAY CHANGE (a WhatsApp
+   * failure replaces the code). Null while no code is usable yet, or when unreadable.
+   * Never extended or recomputed here: always the latest answer's value.
+   */
   expiresAt: Date | null;
   /** Resends left (0–3). Null when absent or unreadable. */
   resendsRemaining: number | null;
   /** delivery_state "failed": no channel could deliver this code, so none is valid. */
   deliveryFailed: boolean;
+  /** The channel asked for. Null when absent or unknown. */
+  channel: OtpChannel | null;
+  /** Progress of the current code. Null when absent or unknown. Activation always answers "queued". */
+  deliveryState: DeliveryState | null;
+  /** The channel actually used: SMS after a WhatsApp fallback. Null when absent or unknown. */
+  deliveryChannel: OtpChannel | null;
 }
 
 function broken(success: ApiSuccess<unknown>): ApiError {
@@ -58,6 +73,10 @@ function optionalDate(value: unknown): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+function oneOf<T extends string>(value: unknown, allowed: readonly string[]): T | null {
+  return typeof value === "string" && allowed.includes(value) ? (value as T) : null;
+}
+
 function optionalCount(value: unknown): number | null {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
 }
@@ -74,6 +93,9 @@ export function readChallenge(success: ApiSuccess<unknown>): OtpChallenge {
     expiresAt: optionalDate(data["expires_at"]),
     resendsRemaining: optionalCount(data["resends_remaining"]),
     deliveryFailed: data["delivery_state"] === "failed",
+    channel: oneOf<OtpChannel>(data["channel"], CHANNELS),
+    deliveryState: oneOf<DeliveryState>(data["delivery_state"], DELIVERY_STATES),
+    deliveryChannel: oneOf<OtpChannel>(data["delivery_channel"], CHANNELS),
   };
 }
 
@@ -93,6 +115,18 @@ export async function resendActivationCode(challengeToken: string): Promise<OtpC
   await csrf.ensure();
   const body = { challenge_token: challengeToken };
   return readChallenge(unwrap(await call(() => api().POST("/api/v1/auth/activation/resend", { body }))));
+}
+
+/**
+ * POST /auth/activation/status (getActivationChallengeStatus). Read-only. Its answer
+ * is the same whether or not an account is waiting and never changes between sends
+ * (no delivery progress, an account-independent expiry), so the UI does not poll it.
+ * The challenge token travels in the body only, never in a URL.
+ */
+export async function getActivationStatus(challengeToken: string, signal?: AbortSignal): Promise<OtpChallenge> {
+  await csrf.ensure();
+  const body = { challenge_token: challengeToken };
+  return readChallenge(unwrap(await call(() => api().POST("/api/v1/auth/activation/status", { body, signal }))));
 }
 
 /** POST /auth/activation/verify (verifyActivationCode): the single-use activation_token. */
@@ -158,6 +192,17 @@ export async function resendRegistrationCode(challengeToken: string): Promise<Ot
   await csrf.ensure();
   const body = { challenge_token: challengeToken };
   return readChallenge(unwrap(await call(() => api().POST("/api/v1/registration_requests/resend", { body }))));
+}
+
+/**
+ * POST /registration_requests/status (getRegistrationChallengeStatus). Read-only: the
+ * current delivery progress and the authoritative expires_at (which changes when a
+ * WhatsApp failure is replaced by an SMS code). The challenge token is the capability.
+ */
+export async function getRegistrationStatus(challengeToken: string, signal?: AbortSignal): Promise<OtpChallenge> {
+  await csrf.ensure();
+  const body = { challenge_token: challengeToken };
+  return readChallenge(unwrap(await call(() => api().POST("/api/v1/registration_requests/status", { body, signal }))));
 }
 
 /** POST /registration_requests/verify (verifyRegistrationRequest): always 202 when accepted. */

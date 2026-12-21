@@ -1270,3 +1270,61 @@ folder. It fails on any `.map` file or `sourceMappingURL` comment. It failed wit
 error-reporting service, not be served publicly.
 
 **Where:** `apps/web/vite.config.ts`, `tooling/web-build.test.mjs` (new).
+
+## FD-43: One-time-code status: poll while the code is on its way, show only the server's expiry
+
+**Date:** 2026-12-21. **Status:** implemented on `feature/otp-status-polling`, pre-merge.
+
+**Context.**
+- Work Pulse PR #292 (merge `6f79bde6`) added four read-only status operations: `getActivationChallengeStatus`,
+  `getRegistrationChallengeStatus`, `getContactVerificationChallengeStatus` and `getContactChangeChallengeStatus`.
+- A WhatsApp code is valid for 10 minutes. When WhatsApp fails late, Work Pulse replaces it with an SMS code valid
+  for 5 minutes, on the same challenge and token. `expires_at` therefore changes, and is `null` while no code is
+  usable.
+- The client contract is in Work Pulse `docs/architecture/otp_channel_fallback.md` ("Client integration") and on
+  `OtpChallengeData` / `OtpStatus` in `docs/api/openapi.yaml`.
+
+**Decision.**
+- `packages/api` is re-pinned to `6f79bde6`. The four operations are typed and called only through it.
+- The challenge token goes in the POST body only, never in a URL, a log or storage.
+- `CodeStep` takes an optional `fetchStatus`. With it, `auth/challengePolling.ts` polls:
+  - every 5 s while `delivery_state` is `queued` or `submitted`, for at most 2 minutes;
+  - one request at a time, each next request scheduled only after the previous answer;
+  - stopping at `delivered` or `failed`, when a code is submitted, or when the step unmounts or a resend replaces
+    the challenge (the timer is cleared and the request in flight aborted).
+- Errors:
+  - `otp.not_found`, `otp.locked` and `otp.expired` end the challenge: polling stops and the step offers
+    "Start again". It never starts a new challenge by itself.
+  - Other failures (offline, 429, 5xx) retry at the same pace; three in a row stop polling and say so.
+- Expiry:
+  - The displayed expiry is always the latest answer's `expires_at` (start, resend or status). It is never extended
+    or recomputed.
+  - `null` shows "Your code is on its way" and no countdown.
+  - Past expiry, the step says the code expired and offers a resend once `resend_available_at` allows it. The
+    resend answer becomes the new state.
+- Delivery: progress is shown per channel. A WhatsApp → SMS fallback is stated. `failed` asks for a new code.
+- Flows:
+  - Registration (join) polls.
+  - Activation does not poll, because its status never discloses progress and never changes between sends. Its
+    code step still counts down from the server's account-independent expiry.
+  - The contact-verification and contact-change status calls (`api/contactOtp.ts`) are ready and tested, but no
+    screen exists yet. The capability matrix keeps those flows "Later", behind `features.otp`.
+
+**Copy.** Eight new strings, English and Arabic (`auth.expiresIn`, `auth.delivery.*`). The Arabic is a draft for
+native review.
+
+**Tests.**
+- `auth/challengePolling.test.ts` (fake timers): interval, 2-minute cap, no overlap, abort on stop, terminal
+  errors, consecutive-failure limit.
+- `otpStatus.test.tsx`:
+  - the four operations: body, CSRF, session, no token in any URL;
+  - the registration step: fallback with a shorter replacement expiry, null-expiry waiting, expiry, terminal
+    errors, stop on submit and on unmount, unreachable, resend cooldown and the new token, Arabic RTL;
+  - activation never polls.
+
+**Not covered here.** The Playwright suite needs a local Work Pulse running `6f79bde6` or later. Status polling
+against a real Rails server is still to be added there.
+
+**Where:** `packages/api` (re-pin), `apps/web/src/api/onboarding.ts`, `apps/web/src/api/contactOtp.ts` (new),
+`apps/web/src/auth/challengePolling.ts` (new), `apps/web/src/auth/CodeStep.tsx`, `apps/web/src/screens/JoinScreen.tsx`,
+`packages/i18n/catalogs/{en,ar}/shell.json`.
