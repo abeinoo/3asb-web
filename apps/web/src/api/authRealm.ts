@@ -27,25 +27,27 @@ const STORAGE_KEY = "3asb.authRealm";
 
 export type AuthRealm = typeof PHONE_REALM;
 
-// Used only when localStorage is unavailable, so that the header is still sent
-// for as long as this page lives.
+// Used only when localStorage cannot be written (disabled, private mode, full),
+// so that the header is still sent for as long as this page lives.
 let fallback: AuthRealm | null = null;
 
 function read(): AuthRealm | null {
   try {
-    return window.localStorage.getItem(STORAGE_KEY) === PHONE_REALM ? PHONE_REALM : null;
+    if (window.localStorage.getItem(STORAGE_KEY) === PHONE_REALM) return PHONE_REALM;
   } catch {
-    return fallback;
+    // Unreadable storage: the in-memory value below decides.
   }
+  return fallback;
 }
 
 function write(value: AuthRealm | null): void {
-  fallback = value;
+  fallback = null;
   try {
     if (value) window.localStorage.setItem(STORAGE_KEY, value);
     else window.localStorage.removeItem(STORAGE_KEY);
   } catch {
-    // The in-memory value above still applies to this page.
+    // Storage refused the write: keep the value for this page.
+    fallback = value;
   }
 }
 

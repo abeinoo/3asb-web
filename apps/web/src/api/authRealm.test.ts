@@ -75,6 +75,19 @@ describe("the phone realm header", () => {
     }
   });
 
+  it("is still sent when storage can be read but refuses the write", async () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota exceeded");
+    });
+    try {
+      authRealm.enterPhone();
+      await call(() => api().GET("/api/v1/me"));
+      expect(seen.find((entry) => entry.path === "/api/v1/me")?.realm).toBe(PHONE_REALM);
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+
   it("is not a credential: it never carries a token or a user", () => {
     authRealm.enterPhone();
     expect(window.localStorage.getItem("3asb.authRealm")).toBe("api_cookie");
