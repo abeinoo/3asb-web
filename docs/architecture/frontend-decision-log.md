@@ -133,7 +133,7 @@ repository. In that case, publish `packages/*` instead.
 
 **Context:**
 - The staff API refuses cross-origin use by design: no CORS, `SameSite=Lax` cookie, CSRF tied to the session.
-- Production runs behind Kamal proxy on `workpulse.info`.
+- Production runs behind Kamal proxy on `workpulse.info`. *(Corrected 2026-12-22, FD-48: Docker Compose behind host Nginx; this app is served from `https://3asb.com`.)*
 - A quick check of `config/routes.rb` found no route under `/app`.
 
 **Decision:**
@@ -1494,3 +1494,27 @@ fake Work Pulse (`src/test/backend.ts`) answers every number with a real code an
 
 **Where:** `apps/web/src/auth/{PhoneCodeStep,AccountOutcomeStep}.tsx`, `apps/web/src/screens/SignInScreen.tsx`,
 `apps/web/src/api/phoneSignIn.ts`, `packages/i18n/catalogs/{en,ar}/shell.json`, `apps/web/src/test/backend.ts`.
+
+---
+
+## FD-48: Canonical origin `https://3asb.com`
+
+**Date:** 2026-12-22. **Status:** owner-approved; implemented in Work Pulse (`config/phone_sign_in.yml`) and recorded
+here; not deployed.
+
+**Decision.** The official web origin of 3asb, including phone sign-in, is `https://3asb.com` (Work Pulse
+`phone_otp_sign_in.md` §2.13). `https://www.3asb.com` and plain HTTP are redirected to it by the operator (proposal in
+Work Pulse `docs/operations/canonical_origin_3asb.md`, not applied). `https://workpulse.info` is Work Pulse's backend
+host (`APP_HOST`): Rails pages and the links in emails.
+
+**Why.** The production readiness audit found that this app is served at `https://3asb.com`, while Work Pulse trusted only
+`https://workpulse.info` for the phone sign-in cookie. Every phone request from the real app would have been refused
+(`403 api.phone_cookie_origin_refused`).
+
+**What this app does (unchanged).** It calls `/api` on its own origin (`window.location.origin`, FD-32); it never sets
+`Origin` and never names a backend host, so the browser sends `Origin: https://3asb.com`. The temporary 404 → password
+fallback (FD-46 point 5) is unchanged; a `403` (refused origin), `422`, `429`, `500` or `503` from the code request shows
+an error and never the password.
+
+**Tests:** `src/phoneSignIn.test.tsx`, "is not reached by other failures of the code request" (now with 403 and 503).
+

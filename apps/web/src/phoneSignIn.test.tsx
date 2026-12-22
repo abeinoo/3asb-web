@@ -419,12 +419,15 @@ describe("the temporary password fallback", () => {
     expect(screen.queryByRole("link", { name: /password/i })).toBeNull();
   });
 
-  it("is not reached by other failures of the code request (unavailable channel, rate limit, server error)", async () => {
+  it("is not reached by other failures of the code request (refused origin, unavailable channel, rate limit, server errors)", async () => {
     backend.phoneOtpEnabled = true;
     const answers = [
+      // 403: Work Pulse refused the browser's Origin (only https://3asb.com is trusted in production, §2.13).
+      HttpResponse.json(standardError("forbidden", "req-403", [{ code: "api.phone_cookie_origin_refused" }]), { status: 403 }),
       HttpResponse.json(standardError("business_rule_violation", "req-ch", [{ code: "otp.channel_unavailable" }]), { status: 422 }),
       HttpResponse.json(standardError("rate_limited", "req-rl", [{ code: "otp.rate_limited" }]), { status: 429, headers: { "Retry-After": "60" } }),
       HttpResponse.json(standardError("internal_error", "req-500"), { status: 500 }),
+      HttpResponse.json(standardError("service_unavailable", "req-503"), { status: 503, headers: { "Retry-After": "30" } }),
     ];
     for (const answer of answers) {
       server.use(http.post("*/api/v1/auth/phone_otp", () => answer.clone()));

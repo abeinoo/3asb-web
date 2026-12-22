@@ -43,7 +43,7 @@ Facts about Work Pulse cite the file they come from. Everything else is a recomm
 
 | Area | Fact | Source |
 |---|---|---|
-| Stack | Rails 8 modular monolith, Hotwire (Turbo + Stimulus), importmap, Propshaft, Puma + Thruster, PostgreSQL 16, Kamal proxy on `workpulse.info` | `Gemfile`, `Dockerfile`, `config/deploy.yml` |
+| Stack | Rails 8 modular monolith, Hotwire (Turbo + Stimulus), importmap, Propshaft, Puma + Thruster, PostgreSQL 16. Production (audit 2026-12-22): Docker Compose behind host Nginx; Rails pages on `workpulse.info` (the backend host, `APP_HOST`); this app on its own canonical origin `https://3asb.com`, whose Nginx passes `/api/*` to Rails (FD-48) | `Gemfile`, `Dockerfile`, `docker-compose.yml` |
 | Existing web UI | Server-rendered ERB, already bilingual: `<html lang dir>` switches on `I18n.locale` | `app/views/layouts/application.html.erb` |
 | API | `/api/v1`, 132 operations (per-operation view: [`api-capability-matrix.md`](api-capability-matrix.md)): 50 marked `x-contract: standard`, the rest legacy. `GET /me` answers with the standard envelope but is not marked | `docs/api/openapi.yaml` |
 | API domains | Authentication 24, Payroll 31, Organization 23, Shifts 17, Attendance 10, Employees 7, Employee requests 6, Salary 5, Reports 3, Requests 3, Advances 2, Devices 1 | same |
@@ -86,7 +86,7 @@ locale, and feature flags.
 ## 3. Recommended architecture
 
 ```
-                         same origin  (e.g. https://3asb.com, FD-32)
+                         same origin  (https://3asb.com, FD-32, FD-48)
    ┌────────────────────────────────────────────────────────────────┐
    │  /api/*   → Rails (Devise cookie + CSRF, Pundit, services)      │
    │             proxied first; never caught by the SPA fallback     │
