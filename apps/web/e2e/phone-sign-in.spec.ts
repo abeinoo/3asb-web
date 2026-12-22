@@ -15,6 +15,9 @@ test.skip(!outbox || !numbers.phone || !numbers.unknown, "Set E2E_PHONE_OUTBOX a
 
 const REALM_KEY = "3asb.authRealm";
 const national = (e164: string) => `0${e164.replace(/^\+20/, "")}`;
+/** The step's text with the number and the running clocks (expiry, resend wait) taken out. */
+const stepText = async (page: Page, e164: string) =>
+  (await page.locator("main").innerText()).replaceAll(e164, "N").replace(/\d+:\d\d/g, "m:ss");
 
 /** The newest code the fake adapter wrote for a destination, or null. Test runner only. */
 function latestCode(destination: string): string | null {
@@ -42,7 +45,7 @@ async function requestCode(page: Page, e164: string) {
   await page.goto("/sign-in");
   await expect(page.getByRole("heading", { level: 1, name: "Sign in to 3asb" })).toBeVisible();
   await page.getByRole("textbox", { name: /^Mobile number/ }).fill(national(e164));
-  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Check your phone" })).toBeVisible();
 }
 
@@ -50,10 +53,10 @@ test.describe.configure({ mode: "serial" });
 
 test("an unknown number gets the same screen and no code", async ({ page }) => {
   await requestCode(page, numbers.unknown!);
-  const unknownText = (await page.locator("main").innerText()).replaceAll(numbers.unknown!, "N");
+  const unknownText = await stepText(page, numbers.unknown!);
   expect(latestCode(numbers.unknown!)).toBeNull();
   await requestCode(page, numbers.phone!);
-  const knownText = (await page.locator("main").innerText()).replaceAll(numbers.phone!, "N");
+  const knownText = await stepText(page, numbers.phone!);
   expect(unknownText).toBe(knownText);
 });
 
@@ -94,7 +97,7 @@ test("signs in by phone through the cookie realm, survives a reload, and signs o
 
   // Sign out: the phone session only, with the phone token; then the realm is left.
   requests.length = 0;
-  await page.getByRole("button", { name: "Sign out" }).first().click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Sign in to 3asb" })).toBeVisible();
   const signOut = requests.find((request) => pathOf(request) === "DELETE /api/v1/auth/phone_otp/session");
   expect(signOut).toBeDefined();

@@ -28,10 +28,21 @@ ActiveRecord::Base.transaction do
   owner = User.create!(business: business, email: "e2e-phone-owner@example.test", first_name: "Owner", last_name: "E2E",
                        active: true, password: SecureRandom.base58(24))
   business.update!(owner_id: owner.id)
-  User.create!(business: business, email: "e2e-phone@example.test", first_name: "Phone", last_name: "E2E", active: true,
-               password: SecureRandom.base58(24), phone_number: PHONE, phone_number_status: "verified")
+  phone_user = User.create!(business: business, email: "e2e-phone@example.test", first_name: "Phone", last_name: "E2E",
+                            active: true, password: SecureRandom.base58(24), phone_number: PHONE)
+  # A number set by an administrator is stored unverified (OTP-D12); this synthetic one stands for a number its
+  # holder has verified, so it is marked so directly (the user generation trigger records the change).
+  phone_user.update_columns(phone_number_status: "verified")
 end
 
+# A database loaded from db/schema.rb has no switch row (migration M-P1 inserts it, disabled): insert it the same
+# way, then switch on through the audited operator service.
+ActiveRecord::Base.transaction do
+  connection = ActiveRecord::Base.connection
+  connection.execute("SET LOCAL workpulse.operator = '3asb e2e'")
+  connection.execute("SET LOCAL workpulse.change_reason = 'disposable E2E database'")
+  connection.execute("INSERT INTO phone_sign_in_switch (id, enabled) VALUES (1, false) ON CONFLICT (id) DO NOTHING")
+end
 OrganizationAccess::Identity::PhoneSignInGlobalSwitch.new(operator: "3asb e2e", reason: "disposable E2E database").enable!
 Deployment::E2eOutbox.reset!
 flags = OrganizationAccess::Identity::Flags

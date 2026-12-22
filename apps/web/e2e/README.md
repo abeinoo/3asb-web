@@ -115,6 +115,8 @@ E2E_PHONE_OUTBOX=~/RubymineProjects/WorkPulse/tmp/e2e/otp-outbox.jsonl npx playw
 ```
 
 - `PHONE_SIGN_IN_ORIGIN` must be exactly the browser's origin (the Vite server); Rails refuses any other `Origin`.
+  When port 5174 is taken, set `E2E_VITE_PORT` and use the same port in `PHONE_SIGN_IN_ORIGIN`.
+- The seed marks the synthetic number verified directly: a number set through the API is stored unverified (OTP-D12).
 - **Codes** are read by the test runner from the fake adapter's outbox file (mode 600, written only in the test
   environment with the E2E profile). No application endpoint returns a code, and none must ever be added.
 - The seed switches phone sign-in **on in that database only**. Production is unaffected; nothing here sends a
