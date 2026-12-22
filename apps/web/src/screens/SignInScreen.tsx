@@ -50,9 +50,13 @@ export function resetEmailCodeAvailability(): void {
 }
 
 /**
- * Set when Work Pulse answers 404 to the phone code request (phone sign-in offered
- * nowhere on this server, its default), for the page's life: the mobile number then
- * leads to the password, as before phone sign-in existed. Memory only.
+ * TEMPORARY rollout compatibility (FD-46 point 5, owner-approved 2026-12-22): set only
+ * when Work Pulse answers 404 to the phone code request (phone sign-in not offered on
+ * this server), for the page's life. The mobile number then leads to the existing
+ * password step (FD-37). Any other answer never leads to a password. Remove this, and
+ * the onPhoneCode `off` callback, once phone sign-in is offered in Production: the
+ * phone path is then code only (FD-44). Memory only. Tests: phoneSignIn.test.tsx,
+ * "the temporary password fallback".
  */
 let phoneCodeOffOnThisServer = false;
 /** Test seam. */

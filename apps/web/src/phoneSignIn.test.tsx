@@ -5,7 +5,7 @@
  * docs/architecture/phone_otp_sign_in.md §8.11). MOCKED ONLY: no message is sent
  * and no real Work Pulse is exercised here (the real-Rails run is e2e/).
  */
-import { screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
@@ -14,6 +14,7 @@ import { csrf } from "./api/client";
 import { backend, server } from "./test/backend";
 import { standardError, TEST_LOGIN, TEST_OTP_CODE, TEST_PASSWORD, TEST_PHONE_LOGIN } from "./test/fixtures";
 import { renderApp } from "./test/renderApp";
+import { resetPhoneCodeAvailability } from "./screens/SignInScreen";
 
 const START = "POST /api/v1/auth/phone_otp";
 const RESEND = "POST /api/v1/auth/phone_otp/resend";
@@ -312,5 +313,63 @@ describe("the phone realm lifecycle", () => {
     } finally {
       setItem.mockRestore();
     }
+  });
+});
+
+/**
+ * FD-46 point 5 (owner, 2026-12-22): the number-then-password step is a TEMPORARY rollout
+ * measure, used only while Work Pulse answers 404 (phone sign-in not offered). Once it is
+ * offered, the phone path is code only (FD-44).
+ */
+describe("the temporary password fallback", () => {
+  async function pressContinue(national = KNOWN_NATIONAL) {
+    renderApp({ path: "/sign-in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
+    const user = userEvent.setup();
+    await user.type(screen.getByRole("textbox", { name: /^Mobile number/ }), national);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    return user;
+  }
+
+  it("is used only on 404: the password step, after exactly one code request", async () => {
+    await pressContinue();
+    expect(await screen.findByLabelText(/^Password/)).toBeTruthy();
+    expect(phoneRequests()).toEqual([START]);
+  });
+
+  it("is never reached while phone sign-in is offered: no password field or link on the phone path", async () => {
+    const { user } = await requestCode();
+    await user.type(codeField(), "111111");
+    await screen.findByText("That code isn't right. Check it and try again.");
+    expect(screen.queryByLabelText(/^Password/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /password/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /password/i })).toBeNull();
+  });
+
+  it("is not reached by other failures of the code request (unavailable channel, rate limit, server error)", async () => {
+    backend.phoneOtpEnabled = true;
+    const answers = [
+      HttpResponse.json(standardError("business_rule_violation", "req-ch", [{ code: "otp.channel_unavailable" }]), { status: 422 }),
+      HttpResponse.json(standardError("rate_limited", "req-rl", [{ code: "otp.rate_limited" }]), { status: 429, headers: { "Retry-After": "60" } }),
+      HttpResponse.json(standardError("internal_error", "req-500"), { status: 500 }),
+    ];
+    for (const answer of answers) {
+      server.use(http.post("*/api/v1/auth/phone_otp", () => answer.clone()));
+      await pressContinue();
+      expect(await screen.findByRole("alert")).toBeTruthy();
+      expect(screen.queryByLabelText(/^Password/)).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("lasts only for the page: on the next load a server that offers phone sign-in gets the code path", async () => {
+    await pressContinue();
+    await screen.findByLabelText(/^Password/);
+    cleanup();
+    resetPhoneCodeAvailability(); // what a new page load does (the flag is memory only)
+    backend.phoneOtpEnabled = true;
+    await pressContinue();
+    expect(await screen.findByRole("heading", { level: 1, name: "Check your phone" })).toBeTruthy();
+    expect(screen.queryByLabelText(/^Password/)).toBeNull();
   });
 });

@@ -1329,6 +1329,69 @@ against a real Rails server is still to be added there.
 `apps/web/src/auth/challengePolling.ts` (new), `apps/web/src/auth/CodeStep.tsx`, `apps/web/src/screens/JoinScreen.tsx`,
 `packages/i18n/catalogs/{en,ar}/shell.json`.
 
+## FD-44: Phone sign-in will be by one-time code only, with no password step
+
+**Date:** 2026-12-21. **Status:** Approved (owner decision). **Not implemented.** Five related decisions are still
+open (CG-011). Refines the target of FD-31. FD-31's rule to build nothing until Work Pulse supports it still holds.
+
+**Decision (owner).** Phone number → one-time code → signed in, with no password screen or password step.
+- **3asb Web:** once implementation is approved, the normal sign-in screen's phone path uses the code only. It
+  replaces the number-then-password step of FD-37 (point 3) for that path.
+- **Work Pulse API:** a correct code for a dedicated phone `sign_in` challenge signs the person in directly.
+- **Future mobile API:** may reuse the same contract and rules, with the token response.
+- **Rejected:** the password-after-code proposal (`next: "password"`, `sign_in_token`,
+  `POST /api/v1/auth/sign_in/complete`) in the 2026-12-16 version of
+  [`work-pulse-auth-backend-spec.md`](work-pulse-auth-backend-spec.md).
+
+**Unchanged:**
+- email code sign-in (FD-36);
+- Continue with Google (FD-34, FD-38);
+- the password endpoints, their deprecation policy and existing clients, including the existing mobile app.
+
+**Still open** (recommendations in CG-011, none approved):
+1. unknown numbers: real send or decoy;
+2. which trust states may sign in beyond "never `unverified`", and the `legacy` upgrade;
+3. global switch and per-business overrides;
+4. E.164 normalization and duplicate numbers;
+5. fake delivery for isolated E2E tests.
+
+> **Update, same day:** all five were approved by the owner on 2026-12-21 (CG-011-D1…D5). See FD-45.
+
+**Where:** [CG-011](../backend-bugs/CG-011-no-api-for-phone-first-otp-sign-in.md) ("Owner decision 2026-12-21") and
+[`work-pulse-auth-backend-spec.md`](work-pulse-auth-backend-spec.md) §1.1, §3, §9. Documentation only. No code changed.
+
+## FD-45: Phone sign-in decisions CG-011-D1 to D5 approved; frontend consequences
+
+**Date:** 2026-12-21. **Status:** Approved (owner decision). **Not implemented.** Completes FD-44. FD-31's rule (build
+nothing until Work Pulse supports it) still holds.
+
+**Decision (owner).** The five CG-011 decisions are approved. Binding text:
+[CG-011](../backend-bugs/CG-011-no-api-for-phone-first-otp-sign-in.md), "Final owner decisions 2026-12-21".
+- **D1:** decoys for unknown and ineligible numbers. A generic answer, no delivery, and no delivery status.
+- **D2:** `legacy` and `verified` phones are eligible, `unverified` is not. There is no promotion on sign-in.
+- **D3:** a global switch, off by default, with per-business overrides. A turned-off business behaves like an
+  unknown number.
+- **D4:** complete E.164 only. Shared numbers are refused generically.
+- **D5:** E2E with Rails in `test` and fake adapters. Codes are read through a test-only mechanism outside the
+  application API, never through application endpoints, browser responses or logs.
+
+**Consequences for 3asb Web, once implementation is approved:**
+- The flow is phone number → code → signed in, with no password screen before or after the code. The phone path's
+  number-then-password step (FD-37, point 3) is replaced. Email code (FD-36) and Google (FD-34, FD-38) are unchanged.
+- After the start, the code step shows only a generic message that a code was sent if the number is registered. It
+  never says "delivered", "failed" or "sent by SMS instead", and it does not poll delivery status for this flow. The
+  FD-43 polling serves the other flows, whose status is not masked. The resend cooldown and expiry come only from the
+  server's answers.
+- The phone field sends a complete E.164 number (country code included). The field's existing country selector
+  provides it.
+- The frontend never shows that a number is unknown, shared, unverified, ineligible or in a turned-off business. It
+  has no way to know, and never guesses.
+- Phone sign-in E2E runs against Rails in `test` (D5). The browser test receives codes only from the test runner's
+  test-only mechanism.
+
+**Where:** CG-011 and [`work-pulse-auth-backend-spec.md`](work-pulse-auth-backend-spec.md) §3.2, §3.3, §7, §10.
+Documentation only. No code changed.
+
 ## FD-46: Phone one-time-code sign-in and the phone realm lifecycle
 
 **Date:** 2026-12-22. **Status:** implemented on `feature/phone-otp-sign-in`, pre-merge. Implements the owner's phone
@@ -1362,14 +1425,20 @@ sign-in decisions (CG-011-D1…D5; recorded as FD-44 and FD-45 in the owner's pe
 3. **CSRF.** One held token with its kind: the Rails token outside the realm, the phone token inside. Sign-in calls of
    other methods always use the Rails token; phone sign-in calls use none.
 4. **Shell.** The account area says "Mobile sign-in" while `/me` reports `session.realm = "api_cookie"`.
-5. **Fallback (needs owner confirmation).** While Work Pulse answers `404` (phone sign-in not offered, as on every
-   server today), Continue on the number goes to the existing number-then-password step (FD-37 point 3). Every
-   number gets the same one request and the same answer. When Work Pulse offers phone sign-in there is no password
-   step. Removing the fallback before phone sign-in is enabled would stop phone-and-password sign-in for everyone.
+5. **Temporary password fallback (owner-approved 2026-12-22, with conditions).** While Work Pulse answers `404` to the
+   code request (phone sign-in not offered, as on every server today), Continue on the number goes to the existing
+   number-then-password step (FD-37 point 3). Every number gets the same one request and the same answer.
+   - It is **only** a backward-compatibility measure during rollout, never a permanent authentication path.
+   - Only a `404` leads to it. Any other answer (unavailable channel, rate limit, server error, wrong code) shows its
+     error and never a password field.
+   - It lasts for the page only (memory); the next load asks for a code again.
+   - Once Work Pulse offers phone sign-in, the phone path is code only (FD-44). The fallback and its `off` callback
+     are then removed (`SignInScreen.tsx`, marked TEMPORARY).
+   - Tests: `phoneSignIn.test.tsx`, "the temporary password fallback"; `auth.test.tsx` (the 404 case).
 6. **Secrets.** The code is never in the URL, storage, the query cache or the console (tests check each). The app has
    no analytics or error-reporting service to leak it to.
 
-**Tests.** Unit: `src/phoneSignIn.test.tsx` (21), `src/api/authRealm.test.ts`, `src/googleSignIn.test.tsx`,
+**Tests.** Unit: `src/phoneSignIn.test.tsx` (25), `src/api/authRealm.test.ts`, `src/googleSignIn.test.tsx`,
 `src/auth.test.tsx` (fake Work Pulse, `src/test/backend.ts`). Real Rails: `e2e/phone-sign-in.spec.ts` (Playwright
 project `phone`; README "Phone sign-in").
 
