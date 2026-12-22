@@ -108,17 +108,20 @@ describe("sign-in with a mobile number or email address and a password", () => {
     expect(backend.log.slice(before)).toEqual([]);
   });
 
-  it("asks for the password without asking the server about the number (no enumeration)", async () => {
+  it("asks for the password when this server offers no phone code, the same way for every number (no enumeration)", async () => {
     renderApp({ path: "/sign-in" });
     await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
     const before = backend.log.length;
     const user = userEvent.setup();
-    // Any well-formed number reaches the same password step, account or not.
+    // Continue first asks for a sign-in code (Work Pulse phone sign-in). This server does not
+    // offer it (404, as every real server today), so any well-formed number reaches the same
+    // password step, account or not: the one request carries only the number and is answered
+    // the same way whatever it is.
     await user.type(screen.getByRole("textbox", { name: /^Mobile number/ }), "011 9999 0000");
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByLabelText(/^Password/)).toBeTruthy();
     expect(screen.getByText("+201199990000").getAttribute("dir")).toBe("ltr");
-    expect(backend.log.slice(before)).toEqual([]);
+    expect(backend.log.slice(before)).toEqual(["POST /api/v1/auth/phone_otp"]);
     // "New to 3asb?" is not offered because of the number: it lives on the first step, for everyone.
     expect(screen.queryByRole("link", { name: "Get started" })).toBeNull();
 

@@ -89,3 +89,38 @@ npx playwright test e2e/otp-status.spec.ts --grep @long
 ```sh
 dropdb -h 127.0.0.1 -U postgres work_pulse_3asb_e2e && rm ~/.config/3asb/e2e-credentials.json
 ```
+
+### Phone sign-in (`phone-sign-in.spec.ts`, Playwright project `phone`)
+
+Phone sign-in cannot run against the development server above: it needs migration M-P1, and its fake message adapter
+is live only in Rails' **test** environment (Work Pulse decision CG-011-D5). It therefore uses its **own disposable
+PostgreSQL server** (never the shared one on port 5432, never `work_pulse_3asb_e2e` there), with a `cluster_name` the
+seed script checks.
+
+```sh
+# Work Pulse with PR #299 (migrations M-P1 and M-P2; the FD-47 flow). A throw-away PostgreSQL 16 on its own port (here 5499) with
+# cluster_name set, e.g. initdb + postgres -p 5499 -c cluster_name=<name>; never 5432.
+cd ~/RubymineProjects/WorkPulse
+export RAILS_ENV=test WORK_PULSE_E2E=1 E2E_DB_NAME=work_pulse_3asb_e2e DB_HOST=127.0.0.1 DB_PORT=5499 \
+       E2E_PHONE_CLUSTER=<name> PHONE_SIGN_IN_ORIGIN=http://localhost:5174
+createdb -h 127.0.0.1 -p 5499 work_pulse_3asb_e2e       # on the disposable server only
+bin/rails db:schema:load                                # schema load on that empty database (includes M-P1)
+E2E_PHONE_NUMBERS=$(bin/rails runner ~/RubymineProjects/3asb-web/apps/web/e2e/work-pulse/seed_phone_sign_in.rb)
+bin/rails server -b 127.0.0.1 -p 3002 -P tmp/pids/e2e-phone-3002.pid
+
+# Second terminal
+cd ~/RubymineProjects/3asb-web/apps/web
+E2E_WORK_PULSE_ORIGIN=http://127.0.0.1:3002 E2E_PHONE_NUMBERS='<the JSON the seed printed>' \
+E2E_PHONE_OUTBOX=~/RubymineProjects/WorkPulse/tmp/e2e/otp-outbox.jsonl npx playwright test --project phone
+```
+
+- `PHONE_SIGN_IN_ORIGIN` must be exactly the browser's origin (the Vite server); Rails refuses any other `Origin`.
+  When port 5174 is taken, set `E2E_VITE_PORT` and use the same port in `PHONE_SIGN_IN_ORIGIN`.
+- Since FD-47 the unknown number also receives a (fake-adapter) code; entering it shows the no-account outcome
+  (Join / Create) with no phone session.
+- The seed marks the synthetic number verified directly: a number set through the API is stored unverified (OTP-D12).
+- **Codes** are read by the test runner from the fake adapter's outbox file (mode 600, written only in the test
+  environment with the E2E profile). No application endpoint returns a code, and none must ever be added.
+- The seed switches phone sign-in **on in that database only**. Production is unaffected; nothing here sends a
+  message.
+- Rate limits: 5 starts per number per 15 minutes per IP. Restart Rails (memory cache) to run again sooner.

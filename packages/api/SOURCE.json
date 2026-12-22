@@ -3,7 +3,7 @@
   "upstream": {
     "repository": "Work Pulse",
     "package": "@workpulse/api-client",
-    "commit": "6f79bde62a5dfcc7e42bb29a643b775fdd46ce81",
+    "commit": "c403091f5ade286de5a279261e5a8c596e2d590f",
     "generator": {
       "openapi-typescript": "7.13.0",
       "openapi-fetch": "0.17.0",
@@ -14,8 +14,8 @@
     {
       "source": "clients/api-client/src/schema.d.ts",
       "target": "src/schema.d.ts",
-      "bytes": 315142,
-      "sha256": "057d5a79a4ae3486d7b2ac7431e6275bdd257fd1bb9219d5f012c55e8a65a17d"
+      "bytes": 324613,
+      "sha256": "687b9518e2ea2ac84e0c75877e2409c553964e4306acb1339349d93f26a2090d"
     },
     {
       "source": "clients/api-client/src/index.ts",

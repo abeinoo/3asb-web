@@ -8,7 +8,7 @@ export type SignInReason = (typeof SIGN_IN_REASONS)[number];
  * challenge: a step whose state is gone (a reload, Forward after Back) shows the
  * step that starts it instead. No step is the mobile-number sign-in.
  */
-export const SIGN_IN_STEPS = ["email", "code", "outcome", "password"] as const;
+export const SIGN_IN_STEPS = ["email", "code", "outcome", "password", "phone-code"] as const;
 export type SignInStep = (typeof SIGN_IN_STEPS)[number];
 
 export interface SignInSearch {

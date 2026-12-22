@@ -43,6 +43,13 @@
   white-space: nowrap;
 }
 
+/* "Mobile sign-in" under the name, while the session is the phone API session. */
+.accountRealm {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .body {
   display: flex;
   flex: 1;

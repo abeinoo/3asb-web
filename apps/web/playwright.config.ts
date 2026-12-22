@@ -47,7 +47,10 @@ export default defineConfig({
     // Signs each shared account in once and saves its cookie session, so the
     // suite stays inside Work Pulse's login rate limit (10 per 5 min per login).
     { name: "setup", testMatch: /auth\.setup\.ts/ },
-    { name: "e2e", dependencies: ["setup"], testIgnore: /auth\.setup\.ts/ },
+    { name: "e2e", dependencies: ["setup"], testIgnore: [/auth\.setup\.ts/, /phone-sign-in\.spec\.ts/] },
+    // Phone sign-in needs Work Pulse in its test environment on a disposable database (README
+    // "Phone sign-in"), not the shared development E2E server, so it has no setup dependency.
+    { name: "phone", testMatch: /phone-sign-in\.spec\.ts/ },
   ],
   webServer: {
     command: "npm run dev",

@@ -10,7 +10,7 @@
 import type { MeContext } from "@3asb/api";
 import { ApiError, unwrap, type ApiSuccess } from "@3asb/core";
 import { api, call, csrf } from "./client";
-import { fetchMe } from "./session";
+import { afterOtherSignIn } from "./session";
 
 /** A sign-in nonce. Single-use; held in memory only, for one Google prompt. */
 export interface GoogleNonce {
@@ -52,7 +52,7 @@ export async function requestGoogleNonce(): Promise<GoogleNonce> {
 }
 
 async function requestNonce(purpose: "sign_in"): Promise<GoogleNonce> {
-  await csrf.ensure();
+  await csrf.ensureForSignIn();
   return readNonce(unwrap(await call(() => api().POST("/api/v1/auth/google/nonce", { body: { purpose } }))));
 }
 
@@ -68,8 +68,7 @@ export interface GoogleCredential {
  * nonce works once, so a retry needs a new Google prompt.
  */
 export async function signInWithGoogle({ idToken, nonce }: GoogleCredential): Promise<MeContext> {
-  await csrf.refresh();
+  await csrf.refreshForSignIn();
   unwrap(await call(() => api().POST("/api/v1/auth/google/session", { body: { id_token: idToken, nonce } })));
-  await csrf.refresh();
-  return fetchMe();
+  return afterOtherSignIn();
 }
