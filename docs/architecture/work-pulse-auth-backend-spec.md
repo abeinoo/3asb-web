@@ -1,5 +1,13 @@
 # Work Pulse: backend requirements for phone-first OTP sign-in
 
+> **Update 2026-12-22 (owner): phone first, account after.** Every deliverable number receives a code, and the account is
+> decided only after a valid code. That gives the account's phone session, or the email sign-in outcomes, with
+> join / create workspace for a number without an account. `unverified` and `legacy` numbers sign in and become `verified`
+> (final flow, owner 2026-12-22). This
+> supersedes CG-011-D1 and D2 wherever this document follows them. See CG-011, last section, FD-47 and Work Pulse
+> `phone_otp_sign_in.md` §2.12.
+
+
 **Status:** Proposal from the 3asb frontend, for the Work Pulse owner to accept, change or reject. Nothing in it is
 implemented. 3asb does not modify Work Pulse, its API contract or its database (FD-25, FD-26).
 **Owner decision 2026-12-21:** phone sign-in is by one-time code only, with **no password step**. See CG-011, "Owner

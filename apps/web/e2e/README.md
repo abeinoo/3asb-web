@@ -98,7 +98,7 @@ PostgreSQL server** (never the shared one on port 5432, never `work_pulse_3asb_e
 seed script checks.
 
 ```sh
-# Work Pulse at or after c403091f. A throw-away PostgreSQL 16 on its own port (here 5499) with
+# Work Pulse with PR #299 (migrations M-P1 and M-P2; the FD-47 flow). A throw-away PostgreSQL 16 on its own port (here 5499) with
 # cluster_name set, e.g. initdb + postgres -p 5499 -c cluster_name=<name>; never 5432.
 cd ~/RubymineProjects/WorkPulse
 export RAILS_ENV=test WORK_PULSE_E2E=1 E2E_DB_NAME=work_pulse_3asb_e2e DB_HOST=127.0.0.1 DB_PORT=5499 \
@@ -116,6 +116,8 @@ E2E_PHONE_OUTBOX=~/RubymineProjects/WorkPulse/tmp/e2e/otp-outbox.jsonl npx playw
 
 - `PHONE_SIGN_IN_ORIGIN` must be exactly the browser's origin (the Vite server); Rails refuses any other `Origin`.
   When port 5174 is taken, set `E2E_VITE_PORT` and use the same port in `PHONE_SIGN_IN_ORIGIN`.
+- Since FD-47 the unknown number also receives a (fake-adapter) code; entering it shows the no-account outcome
+  (Join / Create) with no phone session.
 - The seed marks the synthetic number verified directly: a number set through the API is stored unverified (OTP-D12).
 - **Codes** are read by the test runner from the fake adapter's outbox file (mode 600, written only in the test
   environment with the E2E profile). No application endpoint returns a code, and none must ever be added.

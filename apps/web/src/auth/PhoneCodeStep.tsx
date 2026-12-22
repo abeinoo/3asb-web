@@ -8,6 +8,7 @@ import { resendPhoneSignInCode, signInWithPhoneCode } from "../api/phoneSignIn";
 import { Button } from "../components/Button";
 import { ErrorReference, Notice } from "../components/States";
 import { useT } from "../i18n/useT";
+import { accountOutcome, type AccountOutcome } from "./accountOutcome";
 import { otpReason, useDescribeAuthError } from "./authErrors";
 import styles from "./Auth.module.css";
 import { OtpInput } from "./OtpInput";
@@ -22,6 +23,12 @@ export interface PhoneCodeStepProps {
   challenge: OtpChallenge;
   headingRef: RefObject<HTMLHeadingElement | null>;
   onSignedIn: (me: MeContext) => void;
+  /**
+   * After a VALID code that signed nobody in: what Work Pulse says about the proven
+   * number (no account → join or create a workspace; inactive; pending; unavailable).
+   * Never before a valid code, and no session or realm exists then.
+   */
+  onOutcome: (outcome: AccountOutcome) => void;
   /** Change the number, or start again after the challenge ended. */
   onRestart: () => void;
 }
@@ -38,20 +45,22 @@ function secondsUntil(date: Date | null, now: number): number {
 }
 
 /**
- * Enter the 6-digit code sent to a mobile number, or ask for a new one (FD-45).
+ * Enter the 6-digit code sent to a mobile number, or ask for a new one (FD-45, FD-47).
  *
- * The same screen for every number (CG-011-D1): Work Pulse answers a number that
- * cannot sign in exactly like one that can, so this step says only "if it can be
- * used to sign in", never "sent", "delivered", "failed" or "by SMS instead". It
- * reads no delivery fields and polls nothing. A wrong code, a number that cannot
- * sign in and an expired code all read as the server says (otp.invalid and so on).
+ * The same screen for every number: until a valid code, Work Pulse answers a number
+ * with an account exactly like one without (phone_otp_sign_in.md §2.12, which
+ * superseded CG-011-D1), so this step says only "if it can receive codes", never
+ * "delivered", "failed" or "by SMS instead". It reads no delivery fields and polls
+ * nothing. A wrong or expired code reads as the server says (otp.invalid and so on).
+ * Only after a valid code does the answer depend on the account: a session
+ * (onSignedIn) or an account outcome (onOutcome).
  *
  * Every limit is the server's: resend wait (`resend_available_at`), resends left,
  * expiry, and a 429 otp.cooldown's Retry-After. The code is local state only: never
  * stored, logged, put in the address or in a TanStack cache. One verification at a
  * time; a full code is sent once; late answers from an older attempt are dropped.
  */
-export function PhoneCodeStep({ phone, challenge: initial, headingRef, onSignedIn, onRestart }: PhoneCodeStepProps) {
+export function PhoneCodeStep({ phone, challenge: initial, headingRef, onSignedIn, onOutcome, onRestart }: PhoneCodeStepProps) {
   const t = useT();
   const intl = useIntl();
   const describe = useDescribeAuthError();
@@ -123,6 +132,13 @@ export function PhoneCodeStep({ phone, challenge: initial, headingRef, onSignedI
       onSignedIn(me);
     } catch (error) {
       if (current !== attempt.current) return;
+      // The code was valid and is spent; nobody was signed in and the realm is untouched.
+      const outcome = accountOutcome(error);
+      if (outcome) {
+        setCode("");
+        onOutcome(outcome);
+        return;
+      }
       if (otpReason(error) === "otp.invalid") {
         setCode("");
         setFieldError(t("auth.otp.invalid"));

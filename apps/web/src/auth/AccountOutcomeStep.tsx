@@ -7,10 +7,16 @@ import { useT } from "../i18n/useT";
 import { stepAvailable, type AccountOutcome } from "./accountOutcome";
 import styles from "./Auth.module.css";
 
+/**
+ * How the identifier was proven: the typed email, a Google account (whose email is
+ * never read here), or the mobile number a phone code was sent to (Work Pulse
+ * phone_otp_sign_in.md §2.12: the number is proven first, the account decided after).
+ */
+export type OutcomeVia = { kind: "email"; email: string } | { kind: "google" } | { kind: "phone"; phone: string };
+
 export interface AccountOutcomeStepProps {
   outcome: AccountOutcome;
-  /** How the address was proven: the typed email, or a Google account (whose email is never read here). */
-  via: { kind: "email"; email: string } | { kind: "google" };
+  via: OutcomeVia;
   headingRef: RefObject<HTMLHeadingElement | null>;
   /** Back to the first sign-in step, with nothing of this attempt kept. */
   onRestart: () => void;
@@ -31,7 +37,7 @@ export function AccountOutcomeStep({ outcome, via, headingRef, onRestart }: Acco
   const t = useT();
   const restart = (
     <Button variant="quiet" block onPress={onRestart}>
-      {via.kind === "email" ? t("outcome.tryAnother") : t("outcome.backToSignIn")}
+      {via.kind === "email" ? t("outcome.tryAnother") : via.kind === "phone" ? t("outcome.tryAnotherNumber") : t("outcome.backToSignIn")}
     </Button>
   );
 
@@ -41,12 +47,14 @@ export function AccountOutcomeStep({ outcome, via, headingRef, onRestart }: Acco
     return (
       <>
         <h1 ref={headingRef} tabIndex={-1}>
-          {t("outcome.noAccount.title")}
+          {t(via.kind === "phone" ? "outcome.noAccount.titlePhone" : "outcome.noAccount.title")}
         </h1>
         <p className={styles.muted}>
           {via.kind === "email"
             ? t("outcome.noAccount.leadEmail", { email: isolate(via.email) })
-            : t("outcome.noAccount.leadGoogle")}
+            : via.kind === "phone"
+              ? t("outcome.noAccount.leadPhone", { phone: isolate(via.phone) })
+              : t("outcome.noAccount.leadGoogle")}
         </p>
         <h2 className={styles.optionsHeading}>{t("outcome.noAccount.choose")}</h2>
         <ul className={styles.options}>
@@ -90,8 +98,11 @@ export function AccountOutcomeStep({ outcome, via, headingRef, onRestart }: Acco
     );
   }
 
-  const title = outcome.kind === "account_inactive" ? "outcome.inactive.title" : "outcome.unavailable.title";
-  const lead = outcome.kind === "account_inactive" ? "outcome.inactive.lead" : "outcome.unavailable.lead";
+  const phone = via.kind === "phone";
+  const title =
+    outcome.kind === "account_inactive" ? "outcome.inactive.title" : phone ? "outcome.unavailable.titlePhone" : "outcome.unavailable.title";
+  const lead =
+    outcome.kind === "account_inactive" ? "outcome.inactive.lead" : phone ? "outcome.unavailable.leadPhone" : "outcome.unavailable.lead";
   return (
     <>
       <h1 ref={headingRef} tabIndex={-1}>

@@ -54,8 +54,14 @@ export interface FakeBackend {
    * server until the owner switches it on), every phone sign-in step answers 404.
    */
   phoneOtpEnabled: boolean;
-  /** Numbers that may sign in by phone; any other number gets the same 202 and never a session (a decoy). */
+  /**
+   * Numbers that may sign in by phone. Every number gets the same 202 and a real code
+   * (Work Pulse phone_otp_sign_in.md §2.12); after a valid code any other number is
+   * answered with its account outcome (phoneAccountStates, default no_account).
+   */
   phoneAccounts: Set<string>;
+  /** The account outcome of a number that cannot sign in by phone, after a valid code. */
+  phoneAccountStates: Map<string, AccountState>;
   /** Live phone challenges by token. */
   phoneChallenges: Map<string, PhoneChallenge>;
   /** The phone API session (the phone cookie): independent of the Rails session above. */
@@ -105,6 +111,7 @@ export const backend: FakeBackend = {
   emailCooldowns: [60, 120, 300],
   phoneOtpEnabled: false,
   phoneAccounts: new Set([TEST_PHONE_LOGIN]),
+  phoneAccountStates: new Map(),
   phoneChallenges: new Map(),
   phoneSignedIn: false,
   phoneCsrfToken: "P1",
@@ -134,6 +141,7 @@ export function resetBackend(state: Partial<Pick<FakeBackend, "signedIn" | "me">
   backend.emailCooldowns = [60, 120, 300];
   backend.phoneOtpEnabled = false;
   backend.phoneAccounts = new Set([TEST_PHONE_LOGIN]);
+  backend.phoneAccountStates = new Map();
   backend.phoneChallenges = new Map();
   backend.phoneSignedIn = false;
   backend.phoneCsrfToken = "P1";
@@ -491,12 +499,15 @@ function phoneOtpHandlers() {
       const challenge = backend.phoneChallenges.get(String(body["challenge_token"]));
       if (!challenge || challenge.consumed) return otpFailure("not_found");
       if (challenge.attempts >= 5) return otpFailure("locked");
-      // A decoy never has a code: a number that cannot sign in reads like a wrong code.
-      if (body["otp_code"] !== challenge.code || !backend.phoneAccounts.has(challenge.phone)) {
+      if (body["otp_code"] !== challenge.code) {
         challenge.attempts += 1;
         return otpFailure("invalid");
       }
-      challenge.consumed = true;
+      challenge.consumed = true; // single use, whatever follows
+      // Only after a valid code does the answer depend on the account (§2.12).
+      if (!backend.phoneAccounts.has(challenge.phone)) {
+        return accountOutcomeResponse(backend.phoneAccountStates.get(challenge.phone) ?? "no_account");
+      }
       backend.phoneSignedIn = true;
       return HttpResponse.json(standardSuccess({ user: loginUser().data, csrf_token: backend.phoneCsrfToken }, "req-phone-session"));
     }),

@@ -8,9 +8,13 @@
  *   POST   /auth/phone_otp/session  loginWithPhoneOtpSession   challenge_token + otp_code → phone API session
  *   DELETE /auth/phone_otp/session  logoutPhoneOtpSession      ends that session only (session.ts signOut)
  *
- * The start answers the same for every number, eligible or not (CG-011-D1), and its
+ * The start answers the same for every number, with or without an account (Work Pulse
+ * phone_otp_sign_in.md §2.12, 2026-12-22: the number is proven first), and its
  * delivery fields are masked for this flow: nothing here reads or shows them. 404
- * means phone sign-in is offered nowhere on this server.
+ * means phone sign-in is offered nowhere on this server. After a valid code that
+ * signs nobody in, the session request fails with the email sign-in account outcome
+ * (422 auth.no_account with join / create next steps, …: ../auth/accountOutcome),
+ * and the realm is not entered.
  *
  * Work Pulse checks the Origin of these requests, not a Rails CSRF token (D-3): no
  * token is sent and /auth/csrf is never called. The session is an API-only cookie

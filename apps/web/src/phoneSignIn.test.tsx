@@ -59,7 +59,7 @@ describe("phone sign-in: requesting a code", () => {
     await requestCode(UNKNOWN_NATIONAL);
     const unknownText = document.querySelector("main")?.textContent ?? "";
 
-    expect(knownText).toContain(`If ⁦${TEST_PHONE_LOGIN}⁩ can be used to sign in, we've sent a 6-digit code to it.`);
+    expect(knownText).toContain(`If ⁦${TEST_PHONE_LOGIN}⁩ can receive codes, we've sent a 6-digit code to it.`);
     expect(unknownText.replaceAll(UNKNOWN, TEST_PHONE_LOGIN)).toBe(knownText);
     // The fake answers with delivery_state "queued" and channel whatsapp: neither is shown.
     for (const text of [knownText, unknownText]) {
@@ -171,11 +171,17 @@ describe("phone sign-in: the code step", () => {
     expect(storedRealm()).toBe(PHONE_REALM);
   });
 
-  it("reads a number without an account like a wrong code (no account is revealed)", async () => {
-    const { user } = await requestCode(UNKNOWN_NATIONAL);
-    await user.type(codeField(), TEST_OTP_CODE);
-    expect(await screen.findByText("That code isn't right. Check it and try again.")).toBeTruthy();
-    expect(storedRealm()).toBeNull();
+  it("reads a wrong code the same for a number with or without an account: nothing is revealed before a valid code", async () => {
+    const texts: string[] = [];
+    for (const national of [KNOWN_NATIONAL, UNKNOWN_NATIONAL]) {
+      const { user, unmount } = await requestCode(national);
+      await user.type(codeField(), "000000");
+      await screen.findByText("That code isn't right. Check it and try again.");
+      texts.push((document.querySelector("main")?.textContent ?? "").replaceAll(UNKNOWN, TEST_PHONE_LOGIN));
+      expect(storedRealm()).toBeNull();
+      unmount();
+    }
+    expect(texts[1]).toBe(texts[0]);
   });
 
   it("checks the code's length before sending it", async () => {
@@ -223,6 +229,73 @@ describe("phone sign-in: the code step", () => {
     renderApp({ path: "/sign-in?step=phone-code" });
     await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
     expect(screen.queryByRole("heading", { level: 1, name: "Check your phone" })).toBeNull();
+  });
+});
+
+// Work Pulse phone_otp_sign_in.md §2.12 (owner, 2026-12-22): the number is proven
+// first; only a VALID code leads to the account's session or to an account outcome.
+describe("phone sign-in: after a valid code (FD-47)", () => {
+  it("no account: offers to join through an invite link, marks creating a business unavailable, and enters no realm", async () => {
+    const { user, app } = await requestCode(UNKNOWN_NATIONAL);
+    await user.type(codeField(), TEST_OTP_CODE);
+    const heading = await screen.findByRole("heading", { level: 1, name: "No 3asb account uses this mobile number" });
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+    expect(screen.getByText(`Your number ⁦${UNKNOWN}⁩ is confirmed, but no employee account uses it.`)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Join an existing business" }).getAttribute("href")).toBe("/join");
+    expect(screen.queryByRole("link", { name: "Create a new business" })).toBeNull();
+    const create = screen.getByRole("heading", { level: 3, name: "Create a new business" }).closest("li");
+    expect(create?.textContent).toContain("Not available yet");
+
+    // No phone session, no realm, no /me; the spent code step is not reachable with Back.
+    expect(backend.phoneSignedIn).toBe(false);
+    expect(storedRealm()).toBeNull();
+    expect(backend.realmRequests).toEqual([]);
+    expect(backend.log.at(-1)).toBe(SESSION);
+    expect(app.router.state.location.search).toEqual({ step: "outcome" });
+
+    await user.click(screen.getByRole("button", { name: "Use a different mobile number" }));
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
+    expect(app.router.state.location.search).toEqual({});
+  });
+
+  it("no account: the join link opens the invite-link step, still with no session", async () => {
+    const { user, app } = await requestCode(UNKNOWN_NATIONAL);
+    await user.type(codeField(), TEST_OTP_CODE);
+    await user.click(await screen.findByRole("link", { name: "Join an existing business" }));
+    await waitFor(() => expect(app.router.state.location.pathname).toBe("/join"));
+    expect(backend.phoneSignedIn).toBe(false);
+    expect(storedRealm()).toBeNull();
+  });
+
+  it("an account that can't sign in by phone: says so without the reason, and offers nothing around it", async () => {
+    backend.phoneAccountStates.set(UNKNOWN, "account_unavailable");
+    const { user } = await requestCode(UNKNOWN_NATIONAL);
+    await user.type(codeField(), TEST_OTP_CODE);
+    await screen.findByRole("heading", { level: 1, name: "This mobile number can't be used to sign in" });
+    expect(screen.queryByRole("link", { name: /Join|Activate/ })).toBeNull();
+    expect(document.querySelector("main")?.textContent).not.toMatch(/email/i);
+    expect(storedRealm()).toBeNull();
+  });
+
+  it("an inactive or pending account: the same outcome screens as email", async () => {
+    backend.phoneAccountStates.set(UNKNOWN, "account_inactive");
+    let view = await requestCode(UNKNOWN_NATIONAL);
+    await view.user.type(codeField(), TEST_OTP_CODE);
+    await screen.findByRole("heading", { level: 1, name: "This account isn't active" });
+    view.unmount();
+
+    backend.phoneAccountStates.set(UNKNOWN, "account_pending_activation");
+    view = await requestCode(UNKNOWN_NATIONAL);
+    await view.user.type(codeField(), TEST_OTP_CODE);
+    await screen.findByRole("heading", { level: 1, name: "Activate your account first" });
+    expect(screen.getByRole("link", { name: "Activate your account" }).getAttribute("href")).toBe("/activate");
+    expect(storedRealm()).toBeNull();
+  });
+
+  it("an existing account (an unverified number included, made verified by Work Pulse): the session, then the realm", async () => {
+    await signInByPhone();
+    expect(backend.phoneSignedIn).toBe(true);
+    expect(storedRealm()).toBe(PHONE_REALM);
   });
 });
 

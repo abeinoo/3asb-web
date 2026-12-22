@@ -5,7 +5,7 @@
 | **Bug ID** | `CG-011` |
 | **Class** | API contract gap (missing capability) |
 | **Severity** | High (the requested flow cannot be built; no frontend workaround is acceptable) |
-| **Status** | Open, High, confirmed by the owner 2026-12-16; waiting for Work Pulse. Owner decisions 2026-12-21: sign-in by phone code only (no password), and CG-011-D1…D5 **APPROVED**. Implementation not yet started |
+| **Status** | Open, High, confirmed by the owner 2026-12-16; waiting for Work Pulse. Owner decisions 2026-12-21: sign-in by phone code only (no password), and CG-011-D1…D5 **APPROVED**. **2026-12-22: D1 and D2 superseded by "phone first, account after"** (last section). Work Pulse PR #299 and 3asb PR #12 implement it; neither is merged or deployed, and phone sign-in is off everywhere |
 | **Affected endpoint** | None exists. Nearest: `startActivation`/`verifyActivationCode`, `createRegistrationRequest`/`verifyRegistrationRequest`, `loginWithSession` |
 | **Contract** | Work Pulse `c59055c0`, `docs/api/openapi.yaml` (auth and OTP paths), `config/routes.rb` lines 1–60 |
 | **Found** | 2026-12-16, pre-implementation check for the requested 3asb phone → OTP → password / Get Started flow |
@@ -429,3 +429,30 @@ sensitive actions, administrative password reset, activation and the planned pas
   acceptance criteria. The earlier recommendations are kept as history. D2 differs from the recommendation: there is
   no `legacy` → `verified` promotion. D5 settles code retrieval as a test-only mechanism outside the application API.
   A Work Pulse documentation handoff was added. Documentation only.
+
+## Owner decision 2026-12-22: phone first, account after (supersedes CG-011-D1 and D2)
+
+The owner approved a new flow on 2026-12-22. The sections above are kept as written; where they differ, this section
+wins. Binding Work Pulse text: `docs/architecture/phone_otp_sign_in.md` §2.12 (rules, rationale, open decisions N1–N7)
+and §5.1 (outcomes). Frontend: FD-47.
+
+| | Before (D1, D2) | Now |
+|---|---|---|
+| Who receives a code | Only a number with exactly one eligible account; a decoy for every other number | Every complete E.164 number a channel may deliver to; a decoy only for an undeliverable number |
+| Before a valid code | Generic answer, no delivery status | **Unchanged:** the same answer, limits and work for every number; no delivery status |
+| After a valid code, no session | Always `otp.invalid` | The email sign-in outcome: `auth.no_account` (join a workspace via invite link; create a workspace **not available yet**), `auth.account_inactive`, `auth.account_pending_activation`, `auth.account_unavailable` (shared number, business off or inactive; reason not given) |
+| `unverified` number | Ineligible, no promotion | Eligible; a successful sign-in makes it `verified` in the same transaction |
+| `legacy` number | Eligible, stays `legacy` | Eligible; ~~unchanged~~ made `verified` on sign-in, as email does (final flow, point 6) |
+| D3, D4, D5 | — | **Unchanged** (a business turned off and a shared number are told apart from success only after a valid code, never before) |
+
+Phone ownership alone never creates an account, a business or a membership. Joining still needs the business's invite
+link and the administrator's review.
+
+### Final product flow (owner-approved, 2026-12-22, second message)
+
+The owner finalized the flow above (Work Pulse `phone_otp_sign_in.md` §2.12.1). Any valid number can request a real
+code; nothing before verification reveals an account or delivery status; after verification an eligible account is
+signed in, and a number with no account sees **Create a Business** or **Join a Workspace**; phone ownership alone never
+creates a business or a membership; a verified code makes a `legacy` or `unverified` contact `verified`; flags stay off
+until activation is approved. D1 and D2 above remain recorded as **superseded**. Create a Business is shown as *not
+available yet* until Work Pulse has a business-creation flow (open N5).

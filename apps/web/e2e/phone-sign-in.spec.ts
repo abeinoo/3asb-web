@@ -51,13 +51,48 @@ async function requestCode(page: Page, e164: string) {
 
 test.describe.configure({ mode: "serial" });
 
-test("an unknown number gets the same screen and no code", async ({ page }) => {
+test("an unknown number gets the same screen and a real code (FD-47)", async ({ page }) => {
+  const unknownBefore = latestCode(numbers.unknown!);
   await requestCode(page, numbers.unknown!);
   const unknownText = await stepText(page, numbers.unknown!);
-  expect(latestCode(numbers.unknown!)).toBeNull();
+  const phoneBefore = latestCode(numbers.phone!);
   await requestCode(page, numbers.phone!);
   const knownText = await stepText(page, numbers.phone!);
   expect(unknownText).toBe(knownText);
+  // Both numbers are sent a code: before the code is verified nothing depends on the account (§2.12).
+  await codeFor(numbers.unknown!, unknownBefore);
+  await codeFor(numbers.phone!, phoneBefore);
+});
+
+test("an unknown number, after its valid code: Join / Create choices, and no session", async ({ page, context }) => {
+  const requests = watch(page);
+  const before = latestCode(numbers.unknown!);
+  await requestCode(page, numbers.unknown!);
+  const code = await codeFor(numbers.unknown!, before);
+  await page.getByRole("textbox", { name: /^6-digit code/ }).fill(code);
+
+  await expect(page.getByRole("heading", { level: 1, name: "No 3asb account uses this mobile number" })).toBeVisible();
+  const verify = requests.find((request) => pathOf(request) === "POST /api/v1/auth/phone_otp/session");
+  const response = await verify!.response();
+  expect(response?.status()).toBe(422);
+  expect(JSON.stringify(await response!.json())).toContain("auth.no_account");
+  expect(await page.getByRole("link", { name: "Join an existing business" }).getAttribute("href")).toBe("/join");
+  await expect(page.getByRole("link", { name: "Create a new business" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 3, name: "Create a new business" }).locator("xpath=ancestor::li")).toContainText(
+    "Not available yet",
+  );
+
+  // Confirming the number is not a sign-in: no cookie, no realm, no /me in the phone realm.
+  expect((await context.cookies()).find((entry) => entry.name === "wp_phone_session")).toBeUndefined();
+  expect(await page.evaluate((key) => window.localStorage.getItem(key), REALM_KEY)).toBeNull();
+  for (const me of requests.filter((request) => pathOf(request) === "GET /api/v1/me")) {
+    expect(await me.headerValue("x-workpulse-auth-realm")).toBeNull();
+  }
+
+  // Joining goes through the invite-link step; it grants nothing by itself.
+  await page.getByRole("link", { name: "Join an existing business" }).click();
+  await expect(page).toHaveURL(/\/join$/);
+  expect((await context.cookies()).find((entry) => entry.name === "wp_phone_session")).toBeUndefined();
 });
 
 test("signs in by phone through the cookie realm, survives a reload, and signs out", async ({ page, context }) => {

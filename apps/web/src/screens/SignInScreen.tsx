@@ -10,7 +10,7 @@ import type { OtpChallenge } from "../api/onboarding";
 import { startPhoneSignIn } from "../api/phoneSignIn";
 import { signIn } from "../api/session";
 import type { AccountOutcome } from "../auth/accountOutcome";
-import { AccountOutcomeStep } from "../auth/AccountOutcomeStep";
+import { AccountOutcomeStep, type OutcomeVia } from "../auth/AccountOutcomeStep";
 import { AuthLayout } from "../auth/AuthLayout";
 import styles from "../auth/Auth.module.css";
 import { otpReason, useDescribeAuthError } from "../auth/authErrors";
@@ -74,7 +74,7 @@ interface PhoneAttempt {
 interface Attempt {
   email: string;
   challenge: OtpChallenge | null;
-  outcome: { outcome: AccountOutcome; via: { kind: "email"; email: string } | { kind: "google" } } | null;
+  outcome: { outcome: AccountOutcome; via: OutcomeVia } | null;
 }
 
 const NO_ATTEMPT: Attempt = { email: "", challenge: null, outcome: null };
@@ -92,8 +92,9 @@ function withStep(search: SignInSearch, step: SignInStep | undefined): SignInSea
  *
  * 1. Mobile number (the first screen, no ?step): a one-time code by WhatsApp or SMS
  *    (?step=phone-code, POST /auth/phone_otp…/session), code only, no password
- *    (FD-44, FD-45). The request step answers the same for every number, and so does
- *    this screen. Where Work Pulse does not offer it (404, the default), the number
+ *    (FD-44, FD-45, FD-47). The request step answers the same for every number, and so
+ *    does this screen. Only after a valid code: the existing account's session, or the
+ *    outcome step (no account → join or create a workspace). Where Work Pulse does not offer it (404, the default), the number
  *    leads to the password instead, the flow 3asb had before (FD-37).
  * 2. Continue with email (?step=email → code): a one-time code
  *    (POST /auth/email_otp…/session). The request step answers the same for every
@@ -175,17 +176,19 @@ export function SignInScreen() {
   // would make this render show a stale ?step=code and tidy the address, cancelling the redirect.
   const signedIn = (me: MeContext) => void lifecycle.signedIn(me, search.redirect);
 
-  const showOutcome = (outcome: AccountOutcome, via: { kind: "email"; email: string } | { kind: "google" }) => {
+  const showOutcome = (outcome: AccountOutcome, via: OutcomeVia) => {
     // The challenge goes once the address shows the outcome (above), never before: until then
     // this render still shows ?step=code, which needs it.
     setAttempt((current) => ({ ...current, outcome: { outcome, via } }));
-    void go("outcome", step === "code"); // the spent code step is replaced, so Back does not return to it
+    // The spent code step (email or phone) is replaced, so Back does not return to it.
+    void go("outcome", step === "code" || step === "phone-code");
   };
 
-  // After Google, back to the first screen; after an email code, back to the email step.
+  // After Google or a phone code, back to the first screen; after an email code, back to the email step.
   // Only the address changes here: leaving the code or outcome step forgets them (above).
   // Clearing them first would let the tidy-up below send this render to the first screen.
-  const restart = () => void go(attempt.outcome?.via.kind === "google" ? undefined : "email", true);
+  // With no outcome yet ("Change email" on the email code step) it is the email step as well.
+  const restart = () => void go(attempt.outcome && attempt.outcome.via.kind !== "email" ? undefined : "email", true);
 
   const continueWithEmail = () => {
     if (emailCodeOffOnThisServer) {
@@ -261,6 +264,7 @@ export function SignInScreen() {
           challenge={phoneAttempt.challenge}
           headingRef={heading}
           onSignedIn={signedIn}
+          onOutcome={(outcome) => showOutcome(outcome, { kind: "phone", phone: phoneAttempt.phone })}
           onRestart={() => void go(undefined, true)}
         />
       ) : step === "code" && attempt.challenge ? (
