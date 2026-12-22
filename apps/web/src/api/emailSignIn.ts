@@ -20,17 +20,17 @@ import type { MeContext } from "@3asb/api";
 import { unwrap } from "@3asb/core";
 import { api, call, csrf } from "./client";
 import { readChallenge, type OtpChallenge } from "./onboarding";
-import { fetchMe } from "./session";
+import { afterOtherSignIn } from "./session";
 
 /** Sends a code to `email`. Throws ApiError or NetworkError; never retried. */
 export async function startEmailSignIn(email: string): Promise<OtpChallenge> {
-  await csrf.ensure();
+  await csrf.ensureForSignIn();
   return readChallenge(unwrap(await call(() => api().POST("/api/v1/auth/email_otp", { body: { email } }))));
 }
 
 /** A new code for the same challenge; the previous code stops working. */
 export async function resendEmailSignInCode(challengeToken: string): Promise<OtpChallenge> {
-  await csrf.ensure();
+  await csrf.ensureForSignIn();
   const body = { challenge_token: challengeToken };
   return readChallenge(unwrap(await call(() => api().POST("/api/v1/auth/email_otp/resend", { body }))));
 }
@@ -40,9 +40,8 @@ export async function resendEmailSignInCode(challengeToken: string): Promise<Otp
  * The code is single use whatever the answer, so this is never retried.
  */
 export async function signInWithEmailCode(challengeToken: string, otpCode: string): Promise<MeContext> {
-  await csrf.refresh();
+  await csrf.refreshForSignIn();
   const body = { challenge_token: challengeToken, otp_code: otpCode };
   unwrap(await call(() => api().POST("/api/v1/auth/email_otp/session", { body })));
-  await csrf.refresh();
-  return fetchMe();
+  return afterOtherSignIn();
 }

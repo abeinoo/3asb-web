@@ -7,6 +7,7 @@ import { Form } from "react-aria-components";
 import { csrf } from "../api/client";
 import { startEmailSignIn } from "../api/emailSignIn";
 import type { OtpChallenge } from "../api/onboarding";
+import { startPhoneSignIn } from "../api/phoneSignIn";
 import { signIn } from "../api/session";
 import type { AccountOutcome } from "../auth/accountOutcome";
 import { AccountOutcomeStep } from "../auth/AccountOutcomeStep";
@@ -17,6 +18,7 @@ import { EmailCodeStep } from "../auth/EmailCodeStep";
 import { EmailField } from "../auth/EmailField";
 import { GoogleSignIn } from "../auth/GoogleSignIn";
 import { PasswordField } from "../auth/PasswordField";
+import { PhoneCodeStep } from "../auth/PhoneCodeStep";
 import { PhoneField } from "../auth/PhoneField";
 import { TextButton } from "../auth/TextButton";
 import { useStepFocus } from "../auth/useStepFocus";
@@ -47,6 +49,23 @@ export function resetEmailCodeAvailability(): void {
   emailCodeOffOnThisServer = false;
 }
 
+/**
+ * Set when Work Pulse answers 404 to the phone code request (phone sign-in offered
+ * nowhere on this server, its default), for the page's life: the mobile number then
+ * leads to the password, as before phone sign-in existed. Memory only.
+ */
+let phoneCodeOffOnThisServer = false;
+/** Test seam. */
+export function resetPhoneCodeAvailability(): void {
+  phoneCodeOffOnThisServer = false;
+}
+
+/** A phone sign-in in progress: the number as sent and its challenge. Memory only. */
+interface PhoneAttempt {
+  phone: string;
+  challenge: OtpChallenge;
+}
+
 /** The attempt in progress. Memory only, never in the address or in storage. */
 interface Attempt {
   email: string;
@@ -67,8 +86,11 @@ function withStep(search: SignInSearch, step: SignInStep | undefined): SignInSea
 /**
  * Sign-in, mobile first (2026-12-19):
  *
- * 1. Mobile number (the first screen, no ?step): the number, then the password,
- *    the flow 3asb has always had. Work Pulse has no mobile code sign-in.
+ * 1. Mobile number (the first screen, no ?step): a one-time code by WhatsApp or SMS
+ *    (?step=phone-code, POST /auth/phone_otp…/session), code only, no password
+ *    (FD-44, FD-45). The request step answers the same for every number, and so does
+ *    this screen. Where Work Pulse does not offer it (404, the default), the number
+ *    leads to the password instead, the flow 3asb had before (FD-37).
  * 2. Continue with email (?step=email → code): a one-time code
  *    (POST /auth/email_otp…/session). The request step answers the same for every
  *    address, and so does this screen: "If {email} can be used to sign in, we've
@@ -91,11 +113,16 @@ export function SignInScreen() {
   useDocumentTitle(t("signIn.title"));
 
   const [attempt, setAttempt] = useState<Attempt>(NO_ATTEMPT);
+  const [phoneAttempt, setPhoneAttempt] = useState<PhoneAttempt | null>(null);
   const [passwordLogin, setPasswordLogin] = useState<{ email: string; emailOff: boolean }>({ email: "", emailOff: false });
 
   // The step the address asks for, if its state exists; otherwise the step that starts it.
   const step: SignInStep | "mobile" =
-    search.step === "code"
+    search.step === "phone-code"
+      ? phoneAttempt
+        ? "phone-code"
+        : "mobile"
+      : search.step === "code"
       ? attempt.challenge
         ? "code"
         : "email"
@@ -118,6 +145,7 @@ export function SignInScreen() {
   const [addressStep, setAddressStep] = useState(search.step);
   if (search.step !== addressStep) {
     setAddressStep(search.step);
+    if (search.step !== "phone-code" && phoneAttempt) setPhoneAttempt(null);
     if (search.step !== "code" && search.step !== "outcome" && (attempt.challenge || attempt.outcome)) {
       setAttempt({ ...NO_ATTEMPT, email: attempt.email });
     } else if (search.step === "outcome" && attempt.challenge) {
@@ -129,6 +157,8 @@ export function SignInScreen() {
   useEffect(() => {
     if (search.step === "code" && step !== "code") {
       void navigate({ search: (previous) => withStep(previous, "email"), replace: true });
+    } else if (search.step === "phone-code" && step !== "phone-code") {
+      void navigate({ search: (previous) => withStep(previous, undefined), replace: true });
     } else if (search.step === "outcome" && step !== "outcome") {
       void navigate({ search: (previous) => withStep(previous, undefined), replace: true });
     }
@@ -174,6 +204,19 @@ export function SignInScreen() {
           reason={search.reason}
           onSignedIn={signedIn}
           onUseEmailCode={null}
+          onPhoneCode={
+            phoneCodeOffOnThisServer
+              ? null
+              : {
+                  sent: (phone, challenge) => {
+                    setPhoneAttempt({ phone, challenge });
+                    void go("phone-code");
+                  },
+                  off: () => {
+                    phoneCodeOffOnThisServer = true;
+                  },
+                }
+          }
           alternatives={
             <SignInAlternatives
               label={t("signIn.emailSubmit")}
@@ -206,6 +249,15 @@ export function SignInScreen() {
               onGoogleOutcome={(outcome) => showOutcome(outcome, { kind: "google" })}
             />
           }
+        />
+      ) : step === "phone-code" && phoneAttempt ? (
+        <PhoneCodeStep
+          key={phoneAttempt.challenge.challengeToken}
+          phone={phoneAttempt.phone}
+          challenge={phoneAttempt.challenge}
+          headingRef={heading}
+          onSignedIn={signedIn}
+          onRestart={() => void go(undefined, true)}
         />
       ) : step === "code" && attempt.challenge ? (
         <EmailCodeStep
@@ -378,6 +430,12 @@ interface PasswordSignInProps {
   onSignedIn: (me: MeContext) => void;
   /** Back to email sign-in; null when it is off on this server. */
   onUseEmailCode: (() => void) | null;
+  /**
+   * First screen only: the mobile number asks for a one-time code instead of going to
+   * the password. `off` is called when Work Pulse does not offer it (404); the number
+   * then goes on to the password. Null where the code is not used.
+   */
+  onPhoneCode?: { sent: (phone: string, challenge: OtpChallenge) => void; off: () => void } | null;
 }
 
 /**
@@ -390,9 +448,20 @@ interface PasswordSignInProps {
  * the owner switches it off the API answers 403 auth.password_login_disabled,
  * which is said plainly here rather than read as a CSRF refusal.
  */
-function PasswordSignIn({ entry = false, alternatives, headingRef, initialEmail, emailOff, reason, onSignedIn, onUseEmailCode }: PasswordSignInProps) {
+function PasswordSignIn({ entry = false, alternatives, headingRef, initialEmail, emailOff, reason, onSignedIn, onUseEmailCode, onPhoneCode = null }: PasswordSignInProps) {
   const t = useT();
   const describe = useDescribeError();
+  const describeOtp = useDescribeAuthError();
+  const [sendingCode, setSendingCode] = useState(false);
+  const [codeFailure, setCodeFailure] = useState<{ message: string; requestId: string | null } | null>(null);
+  // Set on every mount (StrictMode mounts twice in development), cleared on unmount.
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
   const [step, setStep] = useState<PasswordStep>("identify");
   const [mode, setMode] = useState<"phone" | "email">(!entry && (initialEmail || emailOff) ? "email" : "phone");
   const [region, setRegion] = useState<string>(DEFAULT_DIAL_REGION);
@@ -413,10 +482,41 @@ function PasswordSignIn({ entry = false, alternatives, headingRef, initialEmail,
     onSuccess: onSignedIn,
   });
 
+  /**
+   * The mobile number → a one-time code. The answer is the same whatever number was
+   * typed; only "offered nowhere" (404) differs, and it is the same for every number.
+   */
+  const sendPhoneCode = async (phone: string, callbacks: NonNullable<typeof onPhoneCode>) => {
+    if (sendingCode) return; // one request at a time: each one may send a message
+    setSendingCode(true);
+    setCodeFailure(null);
+    try {
+      const challenge = await startPhoneSignIn(phone);
+      if (live.current) callbacks.sent(phone, challenge);
+    } catch (error) {
+      if (!live.current) return;
+      if (isApiError(error) && error.code === "not_found") {
+        callbacks.off();
+        setStep("password");
+      } else if (otpReason(error) === "otp.channel_unavailable") {
+        setCodeFailure({ message: t("phoneCode.channelUnavailable"), requestId: isApiError(error) ? error.requestId : null });
+      } else if (isApiError(error) && error.code === "forbidden") {
+        setCodeFailure({ message: t("signIn.sessionChanged"), requestId: error.requestId });
+      } else {
+        const described = describeOtp(error);
+        setCodeFailure({ message: described.message, requestId: described.requestId });
+      }
+    } finally {
+      if (live.current) setSendingCode(false);
+    }
+  };
+
   const identify = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!login) return;
+    if (entry && mode === "phone" && onPhoneCode) return void sendPhoneCode(login, onPhoneCode);
     // No request here: the next step is the same whatever was typed.
-    if (login) setStep("password");
+    setStep("password");
   };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -471,6 +571,12 @@ function PasswordSignIn({ entry = false, alternatives, headingRef, initialEmail,
           <p className={styles.muted}>{mode === "phone" ? t("signIn.introPhone") : t("signIn.introEmail")}</p>
           {emailOff ? <Notice tone="info">{t("signIn.emailOff")}</Notice> : null}
           {reason ? <Notice tone="info">{t(REASON_MESSAGE[reason])}</Notice> : null}
+          {codeFailure ? (
+            <Notice tone="error">
+              <p>{codeFailure.message}</p>
+              <ErrorReference requestId={codeFailure.requestId} />
+            </Notice>
+          ) : null}
 
           <Form className={styles.form} onSubmit={identify} aria-label={t("signIn.title")}>
             {mode === "phone" ? (
@@ -478,12 +584,18 @@ function PasswordSignIn({ entry = false, alternatives, headingRef, initialEmail,
             ) : (
               <EmailField value={email} onChange={setEmail} />
             )}
-            <Button type="submit" block>
-              {t("signIn.continue")}
-              <span className={styles.buttonEnd}>
-                <Icon name="arrowNext" size="sm" />
-              </span>
+            {/* Not isDisabled while sending: sendPhoneCode() ignores presses until the answer, and the label says why. */}
+            <Button type="submit" block data-busy={sendingCode || undefined}>
+              {sendingCode ? t("signIn.sendingCode") : t("signIn.continue")}
+              {sendingCode ? null : (
+                <span className={styles.buttonEnd}>
+                  <Icon name="arrowNext" size="sm" />
+                </span>
+              )}
             </Button>
+            <p role="status" className="visually-hidden">
+              {sendingCode ? t("signIn.sendingCode") : ""}
+            </p>
           </Form>
 
           {entry ? (

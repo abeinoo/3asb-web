@@ -15,7 +15,7 @@
 import type { components, MeContext } from "@3asb/api";
 import { ApiError, unwrap, type ApiSuccess } from "@3asb/core";
 import { api, call, csrf } from "./client";
-import { fetchMe } from "./session";
+import { afterOtherSignIn } from "./session";
 
 export type OtpChannel = components["schemas"]["OtpChallengeData"]["channel"];
 /** Progress of the current code (OtpChallengeData.delivery_state). */
@@ -106,13 +106,13 @@ export function readChallenge(success: ApiSuccess<unknown>): OtpChallenge {
  * or not an eligible account exists, so the UI cannot tell and never claims to.
  */
 export async function startActivation(identifier: string, channel: OtpChannel): Promise<OtpChallenge> {
-  await csrf.ensure();
+  await csrf.ensureForSignIn();
   return readChallenge(unwrap(await call(() => api().POST("/api/v1/auth/activation", { body: { identifier, channel } }))));
 }
 
 /** POST /auth/activation/resend (resendActivationCode). */
 export async function resendActivationCode(challengeToken: string): Promise<OtpChallenge> {
-  await csrf.ensure();
+  await csrf.ensureForSignIn();
   const body = { challenge_token: challengeToken };
   return readChallenge(unwrap(await call(() => api().POST("/api/v1/auth/activation/resend", { body }))));
 }
@@ -124,14 +124,14 @@ export async function resendActivationCode(challengeToken: string): Promise<OtpC
  * The challenge token travels in the body only, never in a URL.
  */
 export async function getActivationStatus(challengeToken: string, signal?: AbortSignal): Promise<OtpChallenge> {
-  await csrf.ensure();
+  await csrf.ensureForSignIn();
   const body = { challenge_token: challengeToken };
   return readChallenge(unwrap(await call(() => api().POST("/api/v1/auth/activation/status", { body, signal }))));
 }
 
 /** POST /auth/activation/verify (verifyActivationCode): the single-use activation_token. */
 export async function verifyActivationCode(challengeToken: string, otpCode: string): Promise<string> {
-  await csrf.ensure();
+  await csrf.ensureForSignIn();
   const body = { challenge_token: challengeToken, otp_code: otpCode };
   const success = unwrap(await call(() => api().POST("/api/v1/auth/activation/verify", { body })));
   const token = optionalString(record(success.data)?.["activation_token"]);
@@ -145,11 +145,10 @@ export async function verifyActivationCode(challengeToken: string, otpCode: stri
  * so it is read again before /me, as after login.
  */
 export async function completeActivation(activationToken: string, password: string): Promise<MeContext> {
-  await csrf.ensure();
+  await csrf.ensureForSignIn();
   const body = { activation_token: activationToken, password, password_confirmation: password };
   unwrap(await call(() => api().POST("/api/v1/auth/activation/complete", { body })));
-  await csrf.refresh();
-  return fetchMe();
+  return afterOtherSignIn();
 }
 
 // --- Registration: asking to join a business through its invite link ---
@@ -161,7 +160,7 @@ export async function completeActivation(activationToken: string, password: stri
  * it is not read.
  */
 export async function resolveRegistrationLink(registrationToken: string): Promise<void> {
-  await csrf.ensure();
+  await csrf.ensureForSignIn();
   unwrap(await call(() => api().POST("/api/v1/registration_links/resolve", { body: { registration_token: registrationToken } })));
 }
 
@@ -176,7 +175,7 @@ export interface RegistrationDetails {
 
 /** POST /registration_requests (createRegistrationRequest). */
 export async function createRegistrationRequest(details: RegistrationDetails): Promise<OtpChallenge> {
-  await csrf.ensure();
+  await csrf.ensureForSignIn();
   const body = {
     registration_token: details.registrationToken,
     first_name: details.firstName,
@@ -189,7 +188,7 @@ export async function createRegistrationRequest(details: RegistrationDetails): P
 
 /** POST /registration_requests/resend (resendRegistrationCode). */
 export async function resendRegistrationCode(challengeToken: string): Promise<OtpChallenge> {
-  await csrf.ensure();
+  await csrf.ensureForSignIn();
   const body = { challenge_token: challengeToken };
   return readChallenge(unwrap(await call(() => api().POST("/api/v1/registration_requests/resend", { body }))));
 }
@@ -200,14 +199,14 @@ export async function resendRegistrationCode(challengeToken: string): Promise<Ot
  * WhatsApp failure is replaced by an SMS code). The challenge token is the capability.
  */
 export async function getRegistrationStatus(challengeToken: string, signal?: AbortSignal): Promise<OtpChallenge> {
-  await csrf.ensure();
+  await csrf.ensureForSignIn();
   const body = { challenge_token: challengeToken };
   return readChallenge(unwrap(await call(() => api().POST("/api/v1/registration_requests/status", { body, signal }))));
 }
 
 /** POST /registration_requests/verify (verifyRegistrationRequest): always 202 when accepted. */
 export async function verifyRegistrationRequest(challengeToken: string, otpCode: string): Promise<void> {
-  await csrf.ensure();
+  await csrf.ensureForSignIn();
   const body = { challenge_token: challengeToken, otp_code: otpCode };
   unwrap(await call(() => api().POST("/api/v1/registration_requests/verify", { body })));
 }

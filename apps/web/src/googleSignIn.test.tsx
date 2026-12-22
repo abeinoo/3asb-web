@@ -170,6 +170,14 @@ describe("Continue with Google: one press opens Google's account chooser", () =>
     expect(window.sessionStorage.getItem(STORE_KEY)).toBeNull();
   });
 
+  it("leaves the phone realm: a Google sign-in is a different session (phone_otp_sign_in.md §8.11)", async () => {
+    window.localStorage.setItem("3asb.authRealm", "api_cookie"); // a previous phone sign-in
+    await signInWithGoogleRoundTrip();
+    await screen.findByRole("heading", { level: 1, name: "Welcome, Mona" });
+    expect(window.localStorage.getItem("3asb.authRealm")).toBeNull();
+    expect(csrf.current()).toBe("T1");
+  });
+
   it("takes the token out of the address at once, while Work Pulse is checking it", async () => {
     let release: () => void = () => {};
     const gate = new Promise<void>((resolve) => (release = resolve));

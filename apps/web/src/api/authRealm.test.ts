@@ -3,13 +3,18 @@
  * ONLY: the fake Work Pulse in test/backend.ts answers; nothing real is called.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { server } from "../test/backend";
+import { backend, server } from "../test/backend";
 import { AUTH_REALM_HEADER, PHONE_REALM, authRealm } from "./authRealm";
 import { api, call, csrf } from "./client";
 
-const seen: { method: string; path: string; realm: string | null }[] = [];
+const seen: { method: string; path: string; realm: string | null; csrf: string | null }[] = [];
 const record = ({ request }: { request: Request }) => {
-  seen.push({ method: request.method, path: new URL(request.url).pathname, realm: request.headers.get(AUTH_REALM_HEADER) });
+  seen.push({
+    method: request.method,
+    path: new URL(request.url).pathname,
+    realm: request.headers.get(AUTH_REALM_HEADER),
+    csrf: request.headers.get("X-CSRF-Token"),
+  });
 };
 
 beforeEach(() => {
@@ -19,6 +24,7 @@ beforeEach(() => {
 afterEach(() => {
   server.events.removeListener("request:start", record);
   authRealm.leave();
+  csrf.clear(); // a phone token held by one test must not reach the next
 });
 
 /** A read and a write through the app's client (the write needs the CSRF token first). */
@@ -37,11 +43,15 @@ describe("the phone realm header", () => {
   });
 
   it("is sent on every request of the client, reads and writes, while the phone realm is set", async () => {
+    backend.phoneOtpEnabled = true;
+    backend.phoneSignedIn = true; // the phone cookie session the realm stands for
     authRealm.enterPhone();
     await readAndWrite();
-    const apiCalls = seen.filter((entry) => entry.path !== "/api/v1/auth/csrf");
-    expect(apiCalls).toHaveLength(2);
-    expect(apiCalls.every((entry) => entry.realm === PHONE_REALM)).toBe(true);
+    expect(seen.every((entry) => entry.realm === PHONE_REALM)).toBe(true);
+    // In the realm the write token is the phone session's (§8.11), never the Rails one.
+    expect(seen.map((entry) => entry.path)).not.toContain("/api/v1/auth/csrf");
+    expect(seen.map((entry) => entry.path)).toContain("/api/v1/auth/phone_otp/csrf");
+    expect(seen.find((entry) => entry.path === "/api/v1/auth/login")?.csrf).toBe(backend.phoneCsrfToken);
   });
 
   it("survives a browser restart: it is read from storage, not memory", async () => {

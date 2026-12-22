@@ -49,6 +49,30 @@ export interface FakeBackend {
   emailChallenges: Map<string, EmailChallenge>;
   /** Waits before the 1st, 2nd and 3rd resend, in seconds (Work Pulse: 60, 120, 300). */
   emailCooldowns: [number, number, number];
+  /**
+   * Phone one-time-code sign-in offered on this server. Off (the default, as on every real
+   * server until the owner switches it on), every phone sign-in step answers 404.
+   */
+  phoneOtpEnabled: boolean;
+  /** Numbers that may sign in by phone; any other number gets the same 202 and never a session (a decoy). */
+  phoneAccounts: Set<string>;
+  /** Live phone challenges by token. */
+  phoneChallenges: Map<string, PhoneChallenge>;
+  /** The phone API session (the phone cookie): independent of the Rails session above. */
+  phoneSignedIn: boolean;
+  /** The phone session's own CSRF token (an HMAC in Work Pulse). */
+  phoneCsrfToken: string;
+  /** Requests that named the phone realm (X-WorkPulse-Auth-Realm), as "METHOD /path". */
+  realmRequests: string[];
+}
+
+export interface PhoneChallenge {
+  phone: string;
+  /** The code that works now; a resend replaces it, so earlier codes stop working. */
+  code: string;
+  resends: number;
+  attempts: number;
+  consumed: boolean;
 }
 
 export type AccountState = "no_account" | "account_inactive" | "account_pending_activation" | "account_unavailable";
@@ -61,6 +85,9 @@ export interface EmailChallenge {
   expiresAt: number;
   resendAvailableAt: number;
 }
+
+/** New phone codes issued by resends since the last reset: each resend's code differs. */
+let phoneCodesIssued = 0;
 
 export const backend: FakeBackend = {
   signedIn: false,
@@ -76,6 +103,12 @@ export const backend: FakeBackend = {
   emailAccounts: new Map([[TEST_LOGIN, "ok"]]),
   emailChallenges: new Map(),
   emailCooldowns: [60, 120, 300],
+  phoneOtpEnabled: false,
+  phoneAccounts: new Set([TEST_PHONE_LOGIN]),
+  phoneChallenges: new Map(),
+  phoneSignedIn: false,
+  phoneCsrfToken: "P1",
+  realmRequests: [],
 };
 
 let rotation = 0;
@@ -99,6 +132,33 @@ export function resetBackend(state: Partial<Pick<FakeBackend, "signedIn" | "me">
   backend.emailAccounts = new Map([[TEST_LOGIN, "ok"]]);
   backend.emailChallenges = new Map();
   backend.emailCooldowns = [60, 120, 300];
+  backend.phoneOtpEnabled = false;
+  backend.phoneAccounts = new Set([TEST_PHONE_LOGIN]);
+  backend.phoneChallenges = new Map();
+  backend.phoneSignedIn = false;
+  backend.phoneCsrfToken = "P1";
+  backend.realmRequests = [];
+  phoneCodesIssued = 0;
+}
+
+const REALM_HEADER = "x-workpulse-auth-realm";
+
+/**
+ * Api::PhoneCookieRealm in short: a request that names the realm, or carries the phone
+ * cookie, is answered only by the phone session; without it, 401 auth.api_session_ended,
+ * never the Rails session (Work Pulse docs/api/authentication.md §1e).
+ */
+function inPhoneRealm(request: Request): boolean {
+  const named = request.headers.get(REALM_HEADER) !== null;
+  if (named) backend.realmRequests.push(`${request.method} ${new URL(request.url).pathname}`);
+  return named || backend.phoneSignedIn;
+}
+
+const phoneSessionEnded = () =>
+  HttpResponse.json(standardError("unauthenticated", "req-api-session-ended", [{ code: "auth.api_session_ended" }]), { status: 401 });
+
+function phoneMe(): MeContext {
+  return { ...backend.me, session: { ...backend.me.session, realm: "api_cookie" } };
 }
 
 const csrfOk = (request: Request) => {
@@ -124,8 +184,9 @@ export const handlers = [
     rotate(); // the token rotates at sign-in
     return HttpResponse.json(loginUser());
   }),
-  http.get("*/api/v1/me", () => {
+  http.get("*/api/v1/me", ({ request }) => {
     backend.log.push("GET /api/v1/me");
+    if (inPhoneRealm(request)) return backend.phoneSignedIn ? HttpResponse.json(standardSuccess(phoneMe(), "req-me")) : phoneSessionEnded();
     if (!backend.signedIn) return HttpResponse.json(standardError("unauthenticated"), { status: 401 });
     return HttpResponse.json(standardSuccess(backend.me, "req-me"));
   }),
@@ -139,6 +200,7 @@ export const handlers = [
   ...onboardingHandlers(),
   ...googleHandlers(),
   ...emailOtpHandlers(),
+  ...phoneOtpHandlers(),
 ];
 
 /** A standard-envelope write with CSRF, logging and the body recorded. */
@@ -382,6 +444,81 @@ function emailOtpHandlers() {
     // The mobile token realm: the web app must never call it.
     http.post("*/api/v1/auth/email_otp/tokens", () => {
       backend.log.push("POST /api/v1/auth/email_otp/tokens");
+      return HttpResponse.json(standardError("bad_request", "req-wrong-realm"), { status: 400 });
+    }),
+  ];
+}
+
+/**
+ * Phone one-time-code sign-in as PhoneOtpsController does it: 404 while not offered;
+ * 202 with the same shape for every number, eligible or not, and masked delivery
+ * (CG-011-D1); a session only for a known number and its current code. Its own CSRF
+ * token comes back with the session. No Rails session token is involved (D-3).
+ */
+function phoneOtpHandlers() {
+  const notOffered = () => HttpResponse.json(standardError("not_found", "req-phone-404"), { status: 404 });
+  const challengeBody = (token: string) =>
+    otpChallenge(token, { channel: "whatsapp", delivery_channel: "whatsapp", delivery_state: "queued" });
+  const newCode = () => String(Number(TEST_OTP_CODE) + phoneCodesIssued).padStart(6, "0");
+  const phoneWrite = (path: string, respond: (body: Record<string, unknown>, request: Request) => Response | Promise<Response>) =>
+    http.post(`*${path}`, async ({ request }) => {
+      const route = `POST ${path}`;
+      backend.log.push(route);
+      inPhoneRealm(request);
+      backend.writeTokens.push(request.headers.get("x-csrf-token"));
+      const body = (await request.json()) as Record<string, unknown>;
+      backend.bodies.push({ route, body });
+      if (!backend.phoneOtpEnabled) return notOffered();
+      return respond(body, request);
+    });
+
+  return [
+    phoneWrite("/api/v1/auth/phone_otp", (body) => {
+      const token = `phone-challenge-${backend.phoneChallenges.size + 1}`;
+      backend.phoneChallenges.set(token, { phone: String(body["phone"]), code: newCode(), resends: 0, attempts: 0, consumed: false });
+      return HttpResponse.json(challengeBody(token), { status: 202 });
+    }),
+    phoneWrite("/api/v1/auth/phone_otp/resend", (body) => {
+      const challenge = backend.phoneChallenges.get(String(body["challenge_token"]));
+      if (!challenge || challenge.consumed) return otpFailure("not_found");
+      if (challenge.resends >= 3) return otpFailure("resend_limit");
+      challenge.resends += 1;
+      phoneCodesIssued += 1;
+      challenge.code = newCode(); // the previous code stops working
+      return HttpResponse.json(challengeBody(String(body["challenge_token"])), { status: 202 });
+    }),
+    phoneWrite("/api/v1/auth/phone_otp/session", (body) => {
+      const challenge = backend.phoneChallenges.get(String(body["challenge_token"]));
+      if (!challenge || challenge.consumed) return otpFailure("not_found");
+      if (challenge.attempts >= 5) return otpFailure("locked");
+      // A decoy never has a code: a number that cannot sign in reads like a wrong code.
+      if (body["otp_code"] !== challenge.code || !backend.phoneAccounts.has(challenge.phone)) {
+        challenge.attempts += 1;
+        return otpFailure("invalid");
+      }
+      challenge.consumed = true;
+      backend.phoneSignedIn = true;
+      return HttpResponse.json(standardSuccess({ user: loginUser().data, csrf_token: backend.phoneCsrfToken }, "req-phone-session"));
+    }),
+    http.get("*/api/v1/auth/phone_otp/csrf", ({ request }) => {
+      backend.log.push("GET /api/v1/auth/phone_otp/csrf");
+      inPhoneRealm(request);
+      if (!backend.phoneSignedIn) return backend.phoneOtpEnabled ? phoneSessionEnded() : notOffered();
+      return HttpResponse.json(standardSuccess({ csrf_token: backend.phoneCsrfToken }));
+    }),
+    http.delete("*/api/v1/auth/phone_otp/session", ({ request }) => {
+      backend.log.push("DELETE /api/v1/auth/phone_otp/session");
+      inPhoneRealm(request);
+      const token = request.headers.get("x-csrf-token");
+      backend.writeTokens.push(token);
+      if (!backend.phoneSignedIn) return HttpResponse.json(standardSuccess({ ended: null }));
+      if (token !== backend.phoneCsrfToken) return HttpResponse.json(standardError("forbidden", "req-phone-403"), { status: 403 });
+      backend.phoneSignedIn = false;
+      return HttpResponse.json(standardSuccess({ ended: "phone_api_session" }));
+    }),
+    // The native token realm: the web app must never call it.
+    http.post("*/api/v1/auth/phone_otp/tokens", () => {
+      backend.log.push("POST /api/v1/auth/phone_otp/tokens");
       return HttpResponse.json(standardError("bad_request", "req-wrong-realm"), { status: 400 });
     }),
   ];

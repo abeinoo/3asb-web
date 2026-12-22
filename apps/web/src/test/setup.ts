@@ -1,6 +1,6 @@
 import { cleanup } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
-import { resetEmailCodeAvailability } from "../screens/SignInScreen";
+import { resetEmailCodeAvailability, resetPhoneCodeAvailability } from "../screens/SignInScreen";
 import { resetBackend, server } from "./backend";
 
 beforeAll(() => {
@@ -14,6 +14,7 @@ beforeEach(() => {
   vi.stubEnv("VITE_GOOGLE_CLIENT_ID", "");
   resetBackend();
   resetEmailCodeAvailability();
+  resetPhoneCodeAvailability();
   window.localStorage.clear();
   document.documentElement.removeAttribute("lang");
   document.documentElement.removeAttribute("dir");

@@ -71,7 +71,7 @@ describe("Arabic and English, RTL and LTR", () => {
 });
 
 describe("message catalogs at runtime", () => {
-  const samples: Record<string, string | number> = { name: "Mona", seconds: 3, count: 11, role: "Cashier", section: "X", id: "req-1", login: "+201012345678", destination: "+20 ••78", email: "someone@example.test", time: "4:59" };
+  const samples: Record<string, string | number> = { name: "Mona", seconds: 3, count: 11, role: "Cashier", section: "X", id: "req-1", login: "+201012345678", phone: "+201012345678", destination: "+20 ••78", email: "someone@example.test", time: "4:59" };
 
   it.each(SUPPORTED_LOCALES)("every %s shell message is valid ICU and formats without error", (locale) => {
     const errors: unknown[] = [];

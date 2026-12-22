@@ -1328,3 +1328,51 @@ against a real Rails server is still to be added there.
 **Where:** `packages/api` (re-pin), `apps/web/src/api/onboarding.ts`, `apps/web/src/api/contactOtp.ts` (new),
 `apps/web/src/auth/challengePolling.ts` (new), `apps/web/src/auth/CodeStep.tsx`, `apps/web/src/screens/JoinScreen.tsx`,
 `packages/i18n/catalogs/{en,ar}/shell.json`.
+
+## FD-46: Phone one-time-code sign-in and the phone realm lifecycle
+
+**Date:** 2026-12-22. **Status:** implemented on `feature/phone-otp-sign-in`, pre-merge. Implements the owner's phone
+sign-in decisions (CG-011-D1…D5; recorded as FD-44 and FD-45 in the owner's pending documentation change, not yet on
+`main`). Work Pulse side: `docs/architecture/phone_otp_sign_in.md` §8.11 (merged #295–#298, `main` `c403091f`;
+**not deployed; off on every server**).
+
+**Contract (from the merged Rails code, re-pinned client `c403091f`).**
+
+| Step | Call | 3asb |
+|---|---|---|
+| Start | `POST /api/v1/auth/phone_otp {phone}` (E.164) → `202` challenge | No `X-CSRF-Token`, no `/auth/csrf`, no realm header (D-3: the browser's `Origin` is checked) |
+| Resend | `POST …/phone_otp/resend {challenge_token}` | Cooldown and expiry from the answer only |
+| Verify | `POST …/phone_otp/session {challenge_token, otp_code}` → `200 {user, csrf_token}` + `HttpOnly`, `SameSite=Strict` phone cookie | Then the realm (below) |
+| Write token | `GET …/phone_otp/csrf` | Only inside the realm, when none is held |
+| Sign out | `DELETE …/phone_otp/session` with the phone token | Never `/auth/logout` |
+| Not offered | `404` on start | See "Fallback" |
+
+**Decisions.**
+1. **Flow.** Number → code → signed in. No password field, no delivery state, no polling (FD-43 polling is not used),
+   no account outcome: a wrong code and a number that cannot sign in read the same ("That code isn't right").
+2. **Realm lifecycle** (`api/authRealm.ts`, `api/phoneSignIn.ts`, `api/session.ts`):
+   - `enterPhone()` only after `POST phone_otp/session` succeeded, before `/me` is read; never on a wrong code, `403`,
+     `404` or a decoy;
+   - `leave()` on phone sign-out (after the `DELETE` succeeded) and before `/me` on every other sign-in: password, email
+     code, Google, activation;
+   - **never** `leave()` on `401 auth.api_session_ended`: the app shows sign-in with the realm kept, so the next request
+     still cannot be answered as an HTML session left in the browser;
+   - the realm is stored in `localStorage` (`3asb.authRealm = api_cookie`) and survives a restart, when the session
+     cookie does not; if storage refuses the write, it holds in memory for the page.
+3. **CSRF.** One held token with its kind: the Rails token outside the realm, the phone token inside. Sign-in calls of
+   other methods always use the Rails token; phone sign-in calls use none.
+4. **Shell.** The account area says "Mobile sign-in" while `/me` reports `session.realm = "api_cookie"`.
+5. **Fallback (needs owner confirmation).** While Work Pulse answers `404` (phone sign-in not offered, as on every
+   server today), Continue on the number goes to the existing number-then-password step (FD-37 point 3). Every
+   number gets the same one request and the same answer. When Work Pulse offers phone sign-in there is no password
+   step. Removing the fallback before phone sign-in is enabled would stop phone-and-password sign-in for everyone.
+6. **Secrets.** The code is never in the URL, storage, the query cache or the console (tests check each). The app has
+   no analytics or error-reporting service to leak it to.
+
+**Tests.** Unit: `src/phoneSignIn.test.tsx` (21), `src/api/authRealm.test.ts`, `src/googleSignIn.test.tsx`,
+`src/auth.test.tsx` (fake Work Pulse, `src/test/backend.ts`). Real Rails: `e2e/phone-sign-in.spec.ts` (Playwright
+project `phone`; README "Phone sign-in").
+
+**Where:** `apps/web/src/api/{client,phoneSignIn,session,emailSignIn,google,onboarding}.ts`,
+`apps/web/src/auth/PhoneCodeStep.tsx` (new), `apps/web/src/screens/{SignInScreen,AppShell}.tsx`, `apps/web/src/router.tsx`,
+`apps/web/src/session/redirect.ts`, `packages/i18n/catalogs/{en,ar}/shell.json`, `packages/api` (re-pin).

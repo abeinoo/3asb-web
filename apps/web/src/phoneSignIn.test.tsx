@@ -1,0 +1,316 @@
+/**
+ * Phone one-time-code sign-in and the phone realm lifecycle, against the fake
+ * Work Pulse (test/backend.ts), which follows Api::V1::Auth::PhoneOtpsController
+ * and Api::PhoneCookieRealm (Work Pulse docs/api/authentication.md §1e,
+ * docs/architecture/phone_otp_sign_in.md §8.11). MOCKED ONLY: no message is sent
+ * and no real Work Pulse is exercised here (the real-Rails run is e2e/).
+ */
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { describe, expect, it, vi } from "vitest";
+import { PHONE_REALM } from "./api/authRealm";
+import { csrf } from "./api/client";
+import { backend, server } from "./test/backend";
+import { standardError, TEST_LOGIN, TEST_OTP_CODE, TEST_PASSWORD, TEST_PHONE_LOGIN } from "./test/fixtures";
+import { renderApp } from "./test/renderApp";
+
+const START = "POST /api/v1/auth/phone_otp";
+const RESEND = "POST /api/v1/auth/phone_otp/resend";
+const SESSION = "POST /api/v1/auth/phone_otp/session";
+const SIGN_OUT = "DELETE /api/v1/auth/phone_otp/session";
+const REALM_KEY = "3asb.authRealm";
+const UNKNOWN_NATIONAL = "011 9999 0000";
+const UNKNOWN = "+201199990000";
+const KNOWN_NATIONAL = "010 1234 5678"; // TEST_PHONE_LOGIN
+
+const phoneRequests = () => backend.log.filter((entry) => entry.includes("/auth/phone_otp"));
+const bodiesOf = (route: string) => backend.bodies.filter((entry) => entry.route === route).map((entry) => entry.body);
+const storedRealm = () => window.localStorage.getItem(REALM_KEY);
+const codeField = () => screen.getByRole("textbox", { name: /^6-digit code/ }) as HTMLInputElement;
+
+/** The first screen → mobile number → Continue → "Check your phone". */
+async function requestCode(national = KNOWN_NATIONAL, path = "/sign-in") {
+  backend.phoneOtpEnabled = true;
+  const view = renderApp({ path });
+  await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
+  const user = userEvent.setup();
+  await user.type(screen.getByRole("textbox", { name: /^Mobile number/ }), national);
+  await user.click(screen.getByRole("button", { name: "Continue" }));
+  await screen.findByRole("heading", { level: 1, name: "Check your phone" });
+  return { ...view, user };
+}
+
+/** Signed in by phone: the code pasted into the code step. */
+async function signInByPhone(path = "/sign-in") {
+  const view = await requestCode(KNOWN_NATIONAL, path);
+  codeField().focus();
+  await view.user.paste(TEST_OTP_CODE);
+  await screen.findByText("Mobile sign-in");
+  return view;
+}
+
+describe("phone sign-in: requesting a code", () => {
+  it("shows the same words for a number with an account and one without, and nothing about delivery", async () => {
+    const known = await requestCode(KNOWN_NATIONAL);
+    const knownText = document.querySelector("main")?.textContent ?? "";
+    known.unmount();
+    await requestCode(UNKNOWN_NATIONAL);
+    const unknownText = document.querySelector("main")?.textContent ?? "";
+
+    expect(knownText).toContain(`If ⁦${TEST_PHONE_LOGIN}⁩ can be used to sign in, we've sent a 6-digit code to it.`);
+    expect(unknownText.replaceAll(UNKNOWN, TEST_PHONE_LOGIN)).toBe(knownText);
+    // The fake answers with delivery_state "queued" and channel whatsapp: neither is shown.
+    for (const text of [knownText, unknownText]) {
+      expect(text).not.toMatch(/queued|delivered|sent by whatsapp|read|failed/i);
+      expect(text).not.toMatch(/no account|not registered|isn't registered/i);
+    }
+    // Only the number is sent: no channel, no captcha, no password.
+    expect(bodiesOf(START)).toEqual([{ phone: TEST_PHONE_LOGIN }, { phone: UNKNOWN }]);
+  });
+
+  it("asks nothing of Rails CSRF: no X-CSRF-Token and no /auth/csrf, and no realm header yet", async () => {
+    await requestCode();
+    expect(backend.log).not.toContain("GET /api/v1/auth/csrf");
+    expect(backend.writeTokens).toEqual([null]);
+    expect(backend.realmRequests).toEqual([]);
+    expect(storedRealm()).toBeNull();
+  });
+
+  it("offers no password field on the code step", async () => {
+    await requestCode();
+    expect(screen.queryByLabelText(/^Password/)).toBeNull();
+    expect(codeField().getAttribute("autocomplete")).toBe("one-time-code");
+    expect(codeField().getAttribute("inputmode")).toBe("numeric");
+    expect(codeField().closest("[dir]")?.getAttribute("dir")).toBe("ltr");
+  });
+
+  it("says plainly when codes can't be sent to mobile numbers, and stays on the number step", async () => {
+    backend.phoneOtpEnabled = true;
+    server.use(
+      http.post("*/api/v1/auth/phone_otp", () =>
+        HttpResponse.json(standardError("business_rule_violation", "req-ch", [{ code: "otp.channel_unavailable" }]), { status: 422 }),
+      ),
+    );
+    renderApp({ path: "/sign-in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
+    const user = userEvent.setup();
+    await user.type(screen.getByRole("textbox", { name: /^Mobile number/ }), KNOWN_NATIONAL);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText("Codes can't be sent to mobile numbers right now. Try again later.")).toBeTruthy();
+    expect(screen.queryByRole("heading", { level: 1, name: "Check your phone" })).toBeNull();
+  });
+
+  it("sends one start request however fast Continue is pressed", async () => {
+    backend.phoneOtpEnabled = true;
+    renderApp({ path: "/sign-in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
+    const user = userEvent.setup();
+    await user.type(screen.getByRole("textbox", { name: /^Mobile number/ }), KNOWN_NATIONAL);
+    const button = screen.getByRole("button", { name: "Continue" });
+    await Promise.all([user.click(button), user.click(button), user.click(button)]);
+    await screen.findByRole("heading", { level: 1, name: "Check your phone" });
+    expect(phoneRequests()).toEqual([START]);
+  });
+});
+
+describe("phone sign-in: the code step", () => {
+  it("signs in with a pasted code: the phone session, then the realm, then the app", async () => {
+    const { app, tab } = await signInByPhone("/branches");
+    await screen.findByRole("heading", { level: 1, name: "Branches" });
+
+    expect(bodiesOf(SESSION)).toEqual([{ challenge_token: "phone-challenge-1", otp_code: TEST_OTP_CODE }]);
+    // The realm is entered only after the session answered: start and session carry no header.
+    expect(backend.realmRequests[0]).toBe("GET /api/v1/me");
+    expect(backend.realmRequests).not.toContain(START);
+    expect(backend.realmRequests).not.toContain(SESSION);
+    expect(storedRealm()).toBe(PHONE_REALM);
+    // The phone session's own write token, never the Rails one; never the native token realm.
+    expect(csrf.current()).toBe(backend.phoneCsrfToken);
+    expect(backend.log).not.toContain("GET /api/v1/auth/csrf");
+    expect(backend.log).not.toContain("POST /api/v1/auth/phone_otp/tokens");
+    expect(backend.writeTokens).toEqual([null, null]);
+    expect(tab.posted).toEqual([{ type: "signed-in" }]);
+    expect(app.router.state.location.pathname).toBe("/branches");
+    expect(screen.getByText("Mobile sign-in")).toBeTruthy();
+
+    // Nothing of the attempt is kept: not in the address, storage or the query cache.
+    expect(app.router.state.location.href).not.toContain(TEST_OTP_CODE);
+    expect(app.router.state.location.href).not.toContain("phone-challenge");
+    const stored = JSON.stringify({ ...window.localStorage }) + JSON.stringify({ ...window.sessionStorage });
+    expect(stored).not.toContain(TEST_OTP_CODE);
+    expect(stored).not.toContain("phone-challenge");
+    expect(stored).not.toContain(TEST_PHONE_LOGIN);
+    const cache = JSON.stringify(app.queryClient.getMutationCache().getAll().map((mutation) => mutation.state));
+    expect(cache).not.toContain(TEST_OTP_CODE);
+  });
+
+  it("never writes the code to the console", async () => {
+    const spies = (["log", "info", "warn", "error", "debug"] as const).map((level) => vi.spyOn(console, level));
+    try {
+      await signInByPhone();
+      for (const spy of spies) expect(JSON.stringify(spy.mock.calls)).not.toContain(TEST_OTP_CODE);
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+  });
+
+  it("does not enter the realm on a wrong code: the field says so and takes the right one next", async () => {
+    const { user } = await requestCode();
+    await user.type(codeField(), "111111");
+    expect(await screen.findByText("That code isn't right. Check it and try again.")).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(codeField()));
+    expect(codeField().value).toBe("");
+    expect(storedRealm()).toBeNull();
+    expect(backend.realmRequests).toEqual([]);
+    expect(csrf.current()).toBeNull();
+
+    await user.type(codeField(), TEST_OTP_CODE);
+    await screen.findByText("Mobile sign-in");
+    expect(storedRealm()).toBe(PHONE_REALM);
+  });
+
+  it("reads a number without an account like a wrong code (no account is revealed)", async () => {
+    const { user } = await requestCode(UNKNOWN_NATIONAL);
+    await user.type(codeField(), TEST_OTP_CODE);
+    expect(await screen.findByText("That code isn't right. Check it and try again.")).toBeTruthy();
+    expect(storedRealm()).toBeNull();
+  });
+
+  it("checks the code's length before sending it", async () => {
+    const { user } = await requestCode();
+    await user.type(codeField(), "٢٤٦");
+    expect(codeField().value).toBe("246");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByText("Enter all 6 digits.")).toBeTruthy();
+    expect(phoneRequests()).toEqual([START]);
+  });
+
+  it("sends a new code on request; the new code signs in", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { user } = await requestCode();
+      vi.advanceTimersByTime(61_000);
+      await user.click(await screen.findByRole("button", { name: "Send a new code" }));
+      await screen.findByText("We sent a new code. Only the newest code works.");
+      expect(phoneRequests()).toEqual([START, RESEND]);
+      expect(bodiesOf(RESEND)).toEqual([{ challenge_token: "phone-challenge-1" }]);
+      await user.type(codeField(), String(Number(TEST_OTP_CODE) + 1).padStart(6, "0"));
+      await screen.findByText("Mobile sign-in");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("changes the number: back to the number step, the challenge forgotten", async () => {
+    const { user, app } = await requestCode();
+    await user.click(screen.getByRole("button", { name: `Change mobile number ${TEST_PHONE_LOGIN}` }));
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
+    expect(app.router.state.location.search).not.toHaveProperty("step", "phone-code");
+  });
+
+  it("asks to sign in again after a refusal (403) and enters no realm", async () => {
+    server.use(http.post("*/api/v1/auth/phone_otp/session", () => HttpResponse.json({ success: false, message: "x", errors: [] }, { status: 403 })));
+    const { user } = await requestCode();
+    await user.type(codeField(), TEST_OTP_CODE);
+    expect((await screen.findByRole("alert")).textContent).toContain("Your session changed in another tab or window.");
+    expect(storedRealm()).toBeNull();
+  });
+
+  it("does not keep a code step across a reload (?step=phone-code without a challenge)", async () => {
+    backend.phoneOtpEnabled = true;
+    renderApp({ path: "/sign-in?step=phone-code" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
+    expect(screen.queryByRole("heading", { level: 1, name: "Check your phone" })).toBeNull();
+  });
+});
+
+describe("the phone realm lifecycle", () => {
+  it("signs out through DELETE phone_otp/session with the phone token, never /auth/logout, then leaves", async () => {
+    const { app, user } = await signInByPhone();
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
+
+    expect(backend.log).toContain(SIGN_OUT);
+    expect(backend.log).not.toContain("DELETE /api/v1/auth/logout");
+    expect(backend.writeTokens.at(-1)).toBe(backend.phoneCsrfToken);
+    expect(backend.phoneSignedIn).toBe(false);
+    expect(storedRealm()).toBeNull();
+    expect(csrf.current()).toBeNull();
+    expect(app.router.state.location.search).toMatchObject({ reason: "signed-out" });
+  });
+
+  it("keeps the realm when the phone session has ended (401 auth.api_session_ended): the sign-in screen, realm kept", async () => {
+    const { app } = await signInByPhone();
+    backend.phoneSignedIn = false; // ended on the server: expired, revoked or signed out elsewhere
+    await app.queryClient.invalidateQueries();
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
+    expect(storedRealm()).toBe(PHONE_REALM);
+    expect(backend.log).not.toContain("DELETE /api/v1/auth/logout");
+    expect(backend.log).not.toContain(SIGN_OUT);
+    // Data cached for the ended session is gone.
+    expect(app.queryClient.getQueryData(["me"])).toBeFalsy();
+  });
+
+  it("survives a restart: the stored realm is sent with the first /me and the app loads", async () => {
+    window.localStorage.setItem(REALM_KEY, PHONE_REALM);
+    backend.phoneOtpEnabled = true;
+    backend.phoneSignedIn = true;
+    renderApp({ path: "/" });
+    await screen.findByText("Mobile sign-in");
+    expect(backend.realmRequests[0]).toBe("GET /api/v1/me");
+  });
+
+  it("after a restart with an ended phone session, shows sign-in and still keeps the realm", async () => {
+    window.localStorage.setItem(REALM_KEY, PHONE_REALM);
+    backend.phoneOtpEnabled = true;
+    renderApp({ path: "/" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
+    expect(storedRealm()).toBe(PHONE_REALM);
+    expect(backend.log).not.toContain("GET /api/v1/auth/csrf");
+  });
+
+  it("leaves the realm when someone signs in with a password instead", async () => {
+    window.localStorage.setItem(REALM_KEY, PHONE_REALM);
+    renderApp({ path: "/sign-in?step=password" });
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole("textbox", { name: /^Mobile number/ }), KNOWN_NATIONAL);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.type(await screen.findByLabelText(/^Password/), TEST_PASSWORD);
+    const before = backend.realmRequests.length;
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    await screen.findByRole("heading", { level: 1, name: "Welcome, Mona" });
+    expect(storedRealm()).toBeNull();
+    expect(screen.queryByText("Mobile sign-in")).toBeNull();
+    expect(backend.log.slice(-2)).toEqual(["GET /api/v1/auth/csrf", "GET /api/v1/me"]);
+    expect(backend.realmRequests.slice(before)).toEqual([]); // the new session's /me is outside the realm
+  });
+
+  it("leaves the realm when someone signs in with an email code instead", async () => {
+    window.localStorage.setItem(REALM_KEY, PHONE_REALM);
+    renderApp({ path: "/sign-in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Continue with email" }));
+    await user.type(await screen.findByRole("textbox", { name: /^Email/ }), TEST_LOGIN);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await screen.findByRole("heading", { level: 1, name: "Check your email" });
+    await user.type(codeField(), TEST_OTP_CODE);
+    await screen.findByRole("heading", { level: 1, name: "Welcome, Mona" });
+    expect(storedRealm()).toBeNull();
+    expect(csrf.current()).toBe("T1");
+  });
+
+  it("still signs in when storage refuses the realm write: the realm holds for this page", async () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota exceeded");
+    });
+    try {
+      await signInByPhone();
+      expect(backend.realmRequests).toContain("GET /api/v1/me");
+      expect(storedRealm()).toBeNull();
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+});

@@ -67,7 +67,11 @@ const signInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/sign-in",
   validateSearch: parseSignInSearch,
-  beforeLoad: redirectIfSignedIn,
+  // Right after a sign-out, stay here even if /me answers: a browser can also hold a
+  // Rails session of somebody else (after a phone sign-out, Work Pulse
+  // phone_otp_sign_in.md §8.11), which must never look like a continuation.
+  beforeLoad: ({ context, cause, search }) =>
+    search.reason === "signed-out" ? undefined : redirectIfSignedIn({ context, cause }),
   component: SignInScreen,
 });
 

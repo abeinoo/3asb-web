@@ -38,11 +38,21 @@ export function AppShell() {
       {signOutMutation.isPending ? t("shell.signingOut") : t("shell.signOut")}
     </Button>
   );
+  // Signed in with a phone code: an API-only session that the Rails pages of the same
+  // browser do not share, so it is named (Work Pulse phone_otp_sign_in.md §8.11).
+  const phoneRealm = me.session.realm === "api_cookie";
   const account = (
     <p className={styles.accountName}>
       {/* Screen readers hear the full sentence; the screen shows only the name. */}
-      <span className="visually-hidden">{t("shell.accountLabel", { name: me.user.full_name })}</span>
+      <span className="visually-hidden">
+        {t(phoneRealm ? "shell.accountLabelPhone" : "shell.accountLabel", { name: me.user.full_name })}
+      </span>
       <bdi aria-hidden="true">{me.user.full_name}</bdi>
+      {phoneRealm ? (
+        <span aria-hidden="true" className={styles.accountRealm}>
+          {t("shell.viaPhone")}
+        </span>
+      ) : null}
     </p>
   );
 
