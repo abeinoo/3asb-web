@@ -1,9 +1,11 @@
 /**
  * The one Work Pulse client for the web app: the vendored, unmodified client
- * (FD-04) with the CSRF token held in memory only (architecture §6.1).
+ * (FD-04) with the CSRF token held in memory only (architecture §6.1), plus the
+ * phone realm header while a phone sign-in is in use (./authRealm).
  */
 import { createWorkPulseClient, fetchCsrfToken } from "@3asb/api/web";
 import { ApiError, fromFetchResult, type ApiResult, type EnvelopeData, type FetchResultLike } from "@3asb/core";
+import { authRealmMiddleware } from "./authRealm";
 
 /**
  * Same origin: the browser calls /api on the page's own origin (FD-32). In production nginx on
@@ -59,7 +61,11 @@ let client: ReturnType<typeof createWorkPulseClient> | undefined;
  * creation, so creating it lazily lets test mocks (MSW) patch `fetch` first.
  */
 export function api(): ReturnType<typeof createWorkPulseClient> {
-  client ??= createWorkPulseClient({ baseUrl: sameOrigin(), csrfToken: () => csrfToken });
+  if (!client) {
+    client = createWorkPulseClient({ baseUrl: sameOrigin(), csrfToken: () => csrfToken });
+    // Added here, not in the vendored client (FD-04): names the phone realm while it is set (./authRealm).
+    client.use(authRealmMiddleware);
+  }
   return client;
 }
 
