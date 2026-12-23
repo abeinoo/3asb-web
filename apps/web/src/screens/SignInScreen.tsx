@@ -509,7 +509,10 @@ function PasswordSignIn({ entry = false, alternatives, headingRef, initialEmail,
       } else if (otpReason(error) === "otp.channel_unavailable") {
         setCodeFailure({ message: t("phoneCode.channelUnavailable"), requestId: isApiError(error) ? error.requestId : null });
       } else if (isApiError(error) && error.code === "forbidden") {
-        setCodeFailure({ message: t("signIn.sessionChanged"), requestId: error.requestId });
+        // The start uses no Rails session or CSRF token, so its 403 is never "the session changed": Work Pulse
+        // refused the request itself (an Origin it does not trust, or Fetch Metadata). The body gives no reason
+        // (CG-013), so the words stay neutral and the reference goes to support.
+        setCodeFailure({ message: t("phoneCode.unavailableHere"), requestId: error.requestId });
       } else {
         const described = describeOtp(error);
         setCodeFailure({ message: described.message, requestId: described.requestId });

@@ -73,6 +73,7 @@
     "phoneCode.lead": "يصل عبر واتساب أو رسالة نصية، وقد يستغرق دقيقة.",
     "phoneCode.changeNumberLabel": "تغيير رقم الجوال {phone}",
     "phoneCode.channelUnavailable": "لا يمكن إرسال الرموز إلى أرقام الجوال الآن. حاول لاحقًا.",
+    "phoneCode.unavailableHere": "تسجيل الدخول بالرمز غير متاح هنا حاليًا.",
     "outcome.noAccount.title": "لا يوجد حساب في عصب بهذا البريد الإلكتروني",
     "outcome.noAccount.leadEmail": "لا يستخدم أي حساب موظف البريد {email}.",
     "outcome.noAccount.leadGoogle": "لا يستخدم أي حساب موظف البريدَ الإلكتروني لحساب Google الذي اخترته.",

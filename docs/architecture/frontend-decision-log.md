@@ -1518,3 +1518,27 @@ an error and never the password.
 
 **Tests:** `src/phoneSignIn.test.tsx`, "is not reached by other failures of the code request" (now with 403 and 503).
 
+## FD-49: A refused phone code request is not "your session changed"
+
+**Date:** 2026-12-23. **Status:** implemented (this branch); not deployed. Tracks
+[CG-013](../backend-bugs/CG-013-phone-sign-in-origin-refusal-undistinguishable.md).
+
+**Problem.** Work Pulse answers the phone code request (`POST /api/v1/auth/phone_otp`) with `403 forbidden` when it
+refuses the request itself: an `Origin` it does not trust (local `http://localhost:5173` against the development
+default `http://localhost:3000`; production before Work Pulse PR #300) or Fetch Metadata. The start uses no Rails
+session and no CSRF token, yet the sign-in screen showed "Your session changed in another tab or window. Sign in
+again." for it. The body has no reason (`details: []`); the reason is only in Work Pulse's log
+(`api.phone_cookie_origin_refused`).
+
+**Decision.**
+- A `403` on the phone **start** shows "Sign-in by code isn't available here right now." with the reference (key
+  `phoneCode.unavailableHere`; Arabic "تسجيل الدخول بالرمز غير متاح هنا حاليًا." is a draft that needs native review).
+  The person stays on the number. No password step opens (only `404` does, FD-46 point 5), no realm is entered, and
+  the request is not repeated.
+- Unchanged: password login's `403` (the Rails CSRF refusal) still says "session changed"; the phone code step's
+  `403` still asks to sign in again; email code, Google, `422`, `429`, `5xx` and the `404` fallback keep their words.
+- Every `403` on the start gets the same words, because the contract gives no reason to tell them apart (CG-013).
+
+**Tests:** `src/phoneSignIn.test.tsx`, "phone sign-in: a refused code request (403)" (English, Arabic, the other
+start failures unchanged, password-login `403` unchanged, code-step `403` unchanged). The 403 answer of FD-48's test
+now has Work Pulse's real body (no detail code).

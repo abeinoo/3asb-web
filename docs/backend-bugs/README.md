@@ -84,6 +84,7 @@ Pinned contract: Work Pulse `0237bbfb7e5f8993ec21abd6b9f671ac6cfb6580` (from 202
 | [CG-010](CG-010-otp-failure-reasons-partly-undocumented.md) | One-time-code failure reasons are only partly in the contract | Low | Open, awaiting owner review; partly confirmed at runtime |
 | [CG-011](CG-011-no-api-for-phone-first-otp-sign-in.md) | No API for phone-first sign-in with one-time-code verification and account resolution | High | Open, waiting for Work Pulse (spec written); re-checked at `6f79bde6` 2026-12-21, still missing; owner approved sign-in by phone code only and CG-011-D1…D5 2026-12-21 (APPROVED); not implemented |
 | [CG-012](CG-012-account-outcome-next-steps-untyped.md) | Account outcomes' `next_steps` are described in prose but missing from the error schema | Low | Open, awaiting owner review |
+| [CG-013](CG-013-phone-sign-in-origin-refusal-undistinguishable.md) | Phone sign-in refuses the 3asb origin, and the 403 does not say why | High | Open; production origin fixed in Work Pulse PR #300 (not deployed); dev origin and reason code await owner |
 
 ### Frontend bugs (reclassified from a backend report)
 
