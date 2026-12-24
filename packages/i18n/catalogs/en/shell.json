@@ -72,6 +72,7 @@
     "phoneCode.lead": "It comes by WhatsApp or text message and can take a minute.",
     "phoneCode.changeNumberLabel": "Change mobile number {phone}",
     "phoneCode.channelUnavailable": "Codes can't be sent to mobile numbers right now. Try again later.",
+    "phoneCode.unavailableHere": "Sign-in by code isn't available here right now.",
     "outcome.noAccount.title": "No 3asb account uses this email",
     "outcome.noAccount.leadEmail": "No employee account uses {email}.",
     "outcome.noAccount.leadGoogle": "No employee account uses the email of the Google account you chose.",

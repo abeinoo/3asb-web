@@ -5,6 +5,7 @@
  * docs/architecture/phone_otp_sign_in.md §8.11). MOCKED ONLY: no message is sent
  * and no real Work Pulse is exercised here (the real-Rails run is e2e/).
  */
+import { commonCatalogs } from "@3asb/i18n";
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -419,12 +420,16 @@ describe("the temporary password fallback", () => {
     expect(screen.queryByRole("link", { name: /password/i })).toBeNull();
   });
 
-  it("is not reached by other failures of the code request (unavailable channel, rate limit, server error)", async () => {
+  it("is not reached by other failures of the code request (refused origin, unavailable channel, rate limit, server errors)", async () => {
     backend.phoneOtpEnabled = true;
     const answers = [
+      // 403: Work Pulse refused the browser's Origin (only https://3asb.com is trusted in production, §2.13). The body
+      // carries no detail code: `api.phone_cookie_origin_refused` is only Work Pulse's log event (CG-013).
+      HttpResponse.json(standardError("forbidden", "req-403"), { status: 403 }),
       HttpResponse.json(standardError("business_rule_violation", "req-ch", [{ code: "otp.channel_unavailable" }]), { status: 422 }),
       HttpResponse.json(standardError("rate_limited", "req-rl", [{ code: "otp.rate_limited" }]), { status: 429, headers: { "Retry-After": "60" } }),
       HttpResponse.json(standardError("internal_error", "req-500"), { status: 500 }),
+      HttpResponse.json(standardError("service_unavailable", "req-503"), { status: 503, headers: { "Retry-After": "30" } }),
     ];
     for (const answer of answers) {
       server.use(http.post("*/api/v1/auth/phone_otp", () => answer.clone()));
@@ -444,5 +449,113 @@ describe("the temporary password fallback", () => {
     await pressContinue();
     expect(await screen.findByRole("heading", { level: 1, name: "Check your phone" })).toBeTruthy();
     expect(screen.queryByLabelText(/^Password/)).toBeNull();
+  });
+});
+
+/**
+ * A refused code request (CG-013). Work Pulse answers the phone start with 403 when it refuses the
+ * request before any session or account is looked at: the browser's Origin is not the one it trusts
+ * (production: https://3asb.com, §2.13), or Fetch Metadata says cross-site. The start uses no Rails
+ * session or CSRF token, so "your session changed in another tab" would be untrue there. The body has
+ * no machine-readable reason (the real answer is `forbidden` with no details), so every 403 on the
+ * start gets the same neutral words, with the reference for support.
+ */
+describe("phone sign-in: a refused code request (403)", () => {
+  const SESSION_CHANGED = "Your session changed in another tab or window.";
+  const NOT_HERE = "Sign-in by code isn't available here right now.";
+
+  /** The real 403 body Work Pulse sends for a refused Origin: code forbidden, no details. Counts the starts. */
+  let starts = 0;
+  const refused = (requestId = "req-origin") => {
+    starts = 0;
+    return http.post("*/api/v1/auth/phone_otp", () => {
+      starts += 1;
+      return HttpResponse.json(standardError("forbidden", requestId), { status: 403 });
+    });
+  };
+
+  async function pressContinue(locale: "en" | "ar" = "en") {
+    backend.phoneOtpEnabled = true;
+    renderApp({ path: "/sign-in", locale });
+    await screen.findByRole("heading", { level: 1, name: locale === "en" ? "Sign in to 3asb" : "تسجيل الدخول إلى عصب" });
+    const user = userEvent.setup();
+    await user.type(screen.getByRole("textbox", { name: locale === "en" ? /^Mobile number/ : /رقم الجوال/ }), KNOWN_NATIONAL);
+    await user.click(screen.getByRole("button", { name: locale === "en" ? "Continue" : "متابعة" }));
+    return user;
+  }
+
+  it("says sign-in by code isn't available here, not that the session changed, and keeps the reference", async () => {
+    server.use(refused("req-origin"));
+    await pressContinue();
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(NOT_HERE);
+    expect(alert.textContent).not.toContain(SESSION_CHANGED);
+    expect(alert.textContent).toContain("req-origin"); // the Rails request_id, for support and the server log
+    // Still on the number: no code step, no password fallback (403 is not "offered nowhere"), no realm.
+    expect(screen.getByRole("heading", { level: 1, name: "Sign in to 3asb" })).toBeTruthy();
+    expect(screen.queryByLabelText(/^Password/)).toBeNull();
+    expect(starts).toBe(1); // one request, never retried: each start may send a message
+    expect(storedRealm()).toBeNull();
+  });
+
+  it("says it in Arabic too, with the same reference", async () => {
+    server.use(refused("req-origin-ar"));
+    await pressContinue("ar");
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("تسجيل الدخول بالرمز غير متاح هنا حاليًا.");
+    expect(alert.textContent).toContain("req-origin-ar");
+  });
+
+  it("leaves every other failure of the code request as it was", async () => {
+    const cases = [
+      {
+        answer: HttpResponse.json(standardError("business_rule_violation", "req-ch", [{ code: "otp.channel_unavailable" }]), { status: 422 }),
+        words: "Codes can't be sent to mobile numbers right now. Try again later.",
+        reference: "req-ch",
+      },
+      {
+        answer: HttpResponse.json(standardError("rate_limited", "req-rl", [{ code: "otp.rate_limited" }]), { status: 429, headers: { "Retry-After": "60" } }),
+        words: "Too many attempts. Try again in 60 seconds.",
+        reference: "req-rl",
+      },
+      { answer: HttpResponse.json(standardError("internal_error", "req-500"), { status: 500 }), words: commonCatalogs.en.errors.internal_error, reference: "req-500" },
+      {
+        answer: HttpResponse.json(standardError("service_unavailable", "req-503"), { status: 503, headers: { "Retry-After": "30" } }),
+        words: commonCatalogs.en.errors.service_unavailable,
+        reference: "req-503",
+      },
+    ];
+    for (const { answer, words, reference } of cases) {
+      server.use(http.post("*/api/v1/auth/phone_otp", () => answer.clone()));
+      await pressContinue();
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent).toContain(words);
+      expect(alert.textContent).toContain(reference);
+      expect(alert.textContent).not.toContain(NOT_HERE);
+      cleanup();
+    }
+  });
+
+  it("still sends a 404 to the password fallback, where a refused login (403) still says the session changed", async () => {
+    // 404: phone sign-in offered nowhere → the temporary password step (FD-46 point 5), unchanged.
+    renderApp({ path: "/sign-in" });
+    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
+    const user = userEvent.setup();
+    await user.type(screen.getByRole("textbox", { name: /^Mobile number/ }), KNOWN_NATIONAL);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    // Password login's 403 is the Rails CSRF refusal (a stale token from another tab): its words stay.
+    server.use(http.post("*/api/v1/auth/login", () => HttpResponse.json(standardError("forbidden", "req-login"), { status: 403 })));
+    await user.type(await screen.findByLabelText(/^Password/), TEST_PASSWORD);
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(SESSION_CHANGED);
+    expect(alert.textContent).not.toContain(NOT_HERE);
+  });
+
+  it("still asks to sign in again when the code itself is refused (403 on the session request)", async () => {
+    server.use(http.post("*/api/v1/auth/phone_otp/session", () => HttpResponse.json(standardError("forbidden", "req-sess"), { status: 403 })));
+    const view = await requestCode();
+    await view.user.type(codeField(), TEST_OTP_CODE);
+    expect((await screen.findByRole("alert")).textContent).toContain(SESSION_CHANGED);
   });
 });

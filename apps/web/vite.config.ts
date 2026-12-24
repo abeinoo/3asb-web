@@ -26,8 +26,9 @@ export default defineConfig({
     // Brand assets (logo, icons) are imported from docs/brand so there is one source.
     fs: { allow: [repoRoot] },
     proxy: {
-      // Keep the browser's Host (no changeOrigin): Rails compares the Origin of a
-      // browser write with the host it sees, so CSRF passes only if they match (§6.4).
+      // Keep the browser's Host (no changeOrigin): in development Rails' own HTML
+      // CSRF check compares a write's Origin with the host it sees (§6.4). Phone
+      // sign-in compares Origin with its one configured origin instead (FD-48).
       "/api": { target: railsOrigin, changeOrigin: false },
     },
   },
