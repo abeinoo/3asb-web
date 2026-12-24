@@ -5,7 +5,7 @@
 | **Bug ID** | `CG-011` |
 | **Class** | API contract gap (missing capability) |
 | **Severity** | High (the requested flow cannot be built; no frontend workaround is acceptable) |
-| **Status** | Open, High, confirmed by the owner 2026-12-16; waiting for Work Pulse. Owner decisions 2026-12-21: sign-in by phone code only (no password), and CG-011-D1…D5 **APPROVED**. **2026-12-22: D1 and D2 superseded by "phone first, account after"** (last section). Work Pulse PR #299 and 3asb PR #12 implement it; neither is merged or deployed, and phone sign-in is off everywhere |
+| **Status** | Open, High, confirmed by the owner 2026-12-16; was waiting for Work Pulse. Owner decisions 2026-12-21: sign-in by phone code only (no password), and CG-011-D1…D5 **APPROVED**. **2026-12-22: D1 and D2 superseded by "phone first, account after"** (last section). Both sides are merged: Work Pulse PRs #293–#297 and #299 (#299 merged 2026-12-22 as `d2864926`) and 3asb PR #12 (merged 2026-12-22 as `a92cc68`). Deployment and switching phone sign-in on are not recorded here; closing this gap is the owner's decision. *(Status updated 2026-12-24; was: neither is merged or deployed, and phone sign-in is off everywhere.)* |
 | **Affected endpoint** | None exists. Nearest: `startActivation`/`verifyActivationCode`, `createRegistrationRequest`/`verifyRegistrationRequest`, `loginWithSession` |
 | **Contract** | Work Pulse `c59055c0`, `docs/api/openapi.yaml` (auth and OTP paths), `config/routes.rb` lines 1–60 |
 | **Found** | 2026-12-16, pre-implementation check for the requested 3asb phone → OTP → password / Get Started flow |
@@ -429,6 +429,8 @@ sensitive actions, administrative password reset, activation and the planned pas
   acceptance criteria. The earlier recommendations are kept as history. D2 differs from the recommendation: there is
   no `legacy` → `verified` promotion. D5 settles code retrieval as a test-only mechanism outside the application API.
   A Work Pulse documentation handoff was added. Documentation only.
+- 2026-12-24: status line updated to the merge state: Work Pulse PRs #293–#297 and #299 and 3asb PR #12 merged on 2026-12-22.
+  The gap stays Open until the owner closes it; the acceptance criteria above are unchanged. Documentation only.
 
 ## Owner decision 2026-12-22: phone first, account after (supersedes CG-011-D1 and D2)
 
