@@ -938,8 +938,9 @@ It is not covered by Playwright.
 
 ## FD-36: Sign-in by email code first, Google beside it, password as a deprecated fallback
 
-**Date:** 2026-12-19. **Status:** implemented; committed 2026-12-20 on `feature/auth-modernization`, not merged.
-Built against an **unmerged** Work Pulse contract (commit `dde5d6b0`).
+**Date:** 2026-12-19. **Status:** implemented; merged to `main` 2026-12-20 in PR #4 (merge `0454d99`).
+Built against an **unmerged** Work Pulse contract (commit `dde5d6b0`); PR #4 re-pinned the client to the merged backend
+(`87b3842d`) before merging. *(Status updated 2026-12-24; was: committed on `feature/auth-modernization`, not merged.)*
 
 **Context:** Work Pulse's authentication modernization (branch `feature/auth-modernization`, base `0237bbfb`,
 uncommitted at the time, committed since as `dde5d6b0`; `docs/architecture/authentication_modernization.md`) adds:
@@ -1018,7 +1019,8 @@ Email sign-in is off by default.
 
 ## FD-37: Sign-in opens on the mobile number; email and Google are alternatives below it
 
-**Date:** 2026-12-19. **Status:** built; committed 2026-12-20 on `feature/auth-modernization`, not merged. **Supersedes** FD-36's screen order, not its flows.
+**Date:** 2026-12-19. **Status:** built; merged to `main` 2026-12-20 in PR #4 (merge `0454d99`). **Supersedes** FD-36's screen order, not its flows.
+*(Status updated 2026-12-24; was: committed on `feature/auth-modernization`, not merged.)*
 
 **Decision.** The owner asked for mobile-first sign-in:
 1. `/sign-in` (no `?step`) shows the mobile number with its country selector, then the primary **Continue**.
@@ -1063,8 +1065,9 @@ returns to the mobile screen. An email typed before switching to the mobile numb
 
 ## FD-38: Continue with Google in one press, by OpenID Connect redirect
 
-**Date:** 2026-12-19. **Status:** built; committed 2026-12-20 on `feature/auth-modernization`, not merged; not yet tried
-with real Google. **Replaces** FD-34's two-press
+**Date:** 2026-12-19. **Status:** built; merged to `main` 2026-12-20 in PR #4 (merge `0454d99`); not yet tried
+with real Google. *(Status updated 2026-12-24; was: committed on `feature/auth-modernization`, not merged.)*
+**Replaces** FD-34's two-press
 sign-in flow. FD-34's backend contract is unchanged, and Account & security linking (FD-35) still uses Google
 Identity Services.
 
@@ -1116,7 +1119,8 @@ Until then, Google shows `redirect_uri_mismatch` on its own page. Sign-in no lon
 
 ## FD-39: Account & security page removed
 
-**Date:** 2026-12-19. **Status:** built; committed 2026-12-20 on `feature/auth-modernization`, not merged. **Removes**
+**Date:** 2026-12-19. **Status:** built; merged to `main` 2026-12-20 in PR #4 (merge `0454d99`). *(Status updated
+2026-12-24; was: committed on `feature/auth-modernization`, not merged.)* **Removes**
 FD-35's page; the work is kept in git history only
 if it was ever committed (it was not), so a copy of the pre-removal working tree was taken outside the repository.
 
@@ -1142,8 +1146,9 @@ header or the mobile menu. `/account` is no longer a route; it now reads as an u
 
 ## FD-40: Production builds use the production Google client (fix for `redirect_uri_mismatch`)
 
-**Date:** 2026-12-21. **Status:** pre-merge. Implemented on `fix/google-sign-in-production-client-id` and awaiting
-owner review; not merged, not deployed. Real Google sign-in on https://3asb.com is still to be confirmed after a deploy.
+**Date:** 2026-12-21. **Status:** merged to `main` 2026-12-21 in PR #5 (merge `c20502f`). Real Google sign-in on
+https://3asb.com is still to be confirmed after a deploy. *(Status updated 2026-12-24; was: pre-merge, implemented on
+`fix/google-sign-in-production-client-id` and awaiting owner review; not merged, not deployed.)*
 
 **Symptom.** On https://3asb.com, Continue with Google ended on Google's page with `Error 400: redirect_uri_mismatch`
 for `https://3asb.com/sign-in`, although that URI is an authorized redirect URI of the production web client
@@ -1213,8 +1218,8 @@ client ID `914158317178-rabvup69…`, not the production one.
 
 ## FD-41: The deploy script deploys only clean `origin/main` and checks the live release byte for byte
 
-**Date:** 2026-12-21. **Status:** implemented on `fix/deploy-script-safety`, pre-merge; follows FD-40 (PR #5, merged as
-`c20502f`).
+**Date:** 2026-12-21. **Status:** merged to `main` 2026-12-21 in PR #6 (merge `7842185`); follows FD-40 (PR #5, merged
+as `c20502f`). *(Status updated 2026-12-24; was: implemented on `fix/deploy-script-safety`, pre-merge.)*
 
 **Context.** The FD-40 audit found two risks in `deploy-3asb.sh`:
 - It built whatever was checked out, including uncommitted changes and any branch, and only printed a warning.
@@ -1251,7 +1256,8 @@ rollback. Nothing in it reaches the server, GitHub or Google.
 
 ## FD-42: Production builds publish no source maps
 
-**Date:** 2026-12-21. **Status:** implemented on `fix/disable-production-sourcemaps`, pre-merge (owner-approved).
+**Date:** 2026-12-21. **Status:** merged to `main` 2026-12-21 in PR #8 (merge `fbbc47e`; owner-approved). *(Status
+updated 2026-12-24; was: implemented on `fix/disable-production-sourcemaps`, pre-merge.)*
 
 **Context.**
 - `main` had `build.sourcemap: true`, so `npm run web:build` emitted a `.map` file for every chunk, about 2.8 MB
@@ -1273,7 +1279,9 @@ error-reporting service, not be served publicly.
 
 ## FD-43: One-time-code status: poll while the code is on its way, show only the server's expiry
 
-**Date:** 2026-12-21. **Status:** implemented on `feature/otp-status-polling`, pre-merge.
+**Date:** 2026-12-21. **Status:** merged to `main` 2026-12-21 in PR #9 (merge `7615fea`); real-Rails E2E coverage
+added in PR #10 (merge `a63740f`). *(Status updated 2026-12-24; was: implemented on `feature/otp-status-polling`,
+pre-merge.)*
 
 **Context.**
 - Work Pulse PR #292 (merge `6f79bde6`) added four read-only status operations: `getActivationChallengeStatus`,
@@ -1331,8 +1339,10 @@ against a real Rails server is still to be added there.
 
 ## FD-44: Phone sign-in will be by one-time code only, with no password step
 
-**Date:** 2026-12-21. **Status:** Approved (owner decision). **Not implemented.** Five related decisions are still
-open (CG-011). Refines the target of FD-31. FD-31's rule to build nothing until Work Pulse supports it still holds.
+**Date:** 2026-12-21. **Status:** Approved (owner decision). Implemented by FD-46, merged to `main` 2026-12-22 in PR #12
+(merge `a92cc68`), after Work Pulse added the API (PRs #293–#297 and #299, merged 2026-12-22). The five related decisions were
+approved the same day (FD-45). Refines the target of FD-31. *(Status updated 2026-12-24; was: **Not implemented.** Five
+related decisions are still open (CG-011). FD-31's rule to build nothing until Work Pulse supports it still holds.)*
 
 **Decision (owner).** Phone number → one-time code → signed in, with no password screen or password step.
 - **3asb Web:** once implementation is approved, the normal sign-in screen's phone path uses the code only. It
@@ -1362,8 +1372,9 @@ open (CG-011). Refines the target of FD-31. FD-31's rule to build nothing until 
 
 ## FD-45: Phone sign-in decisions CG-011-D1 to D5 approved; frontend consequences
 
-**Date:** 2026-12-21. **Status:** Approved (owner decision). **Not implemented.** Completes FD-44. FD-31's rule (build
-nothing until Work Pulse supports it) still holds.
+**Date:** 2026-12-21. **Status:** Approved (owner decision). Implemented by FD-46, merged to `main` 2026-12-22 in PR #12
+(merge `a92cc68`); D1 and D2 superseded by FD-47 (see the update below). Completes FD-44. *(Status updated 2026-12-24;
+was: **Not implemented.** FD-31's rule (build nothing until Work Pulse supports it) still holds.)*
 
 **Decision (owner).** The five CG-011 decisions are approved. Binding text:
 [CG-011](../backend-bugs/CG-011-no-api-for-phone-first-otp-sign-in.md), "Final owner decisions 2026-12-21".
@@ -1399,9 +1410,10 @@ Documentation only. No code changed.
 
 ## FD-46: Phone one-time-code sign-in and the phone realm lifecycle
 
-**Date:** 2026-12-22. **Status:** implemented on `feature/phone-otp-sign-in`, pre-merge. Implements the owner's phone
-sign-in decisions (CG-011-D1…D5; recorded as FD-44 and FD-45 in the owner's pending documentation change, not yet on
-`main`). Work Pulse side: `docs/architecture/phone_otp_sign_in.md` §8.11 (merged #295–#298, `main` `c403091f`;
+**Date:** 2026-12-22. **Status:** merged to `main` 2026-12-22 in PR #12 (merge `a92cc68`). Implements the owner's
+phone sign-in decisions (CG-011-D1…D5; recorded as FD-44 and FD-45, now on `main`). *(Status updated 2026-12-24; was:
+implemented on `feature/phone-otp-sign-in`, pre-merge; FD-44 and FD-45 in the owner's pending documentation change, not
+yet on `main`.)* Work Pulse side: `docs/architecture/phone_otp_sign_in.md` §8.11 (merged #295–#298, `main` `c403091f`;
 **not deployed; off on every server**).
 
 **Contract (from the merged Rails code, re-pinned client `c403091f`).**
@@ -1453,9 +1465,11 @@ project `phone`; README "Phone sign-in").
 
 ## FD-47: Phone first, account after: account outcomes after a valid phone code
 
-**Date:** 2026-12-22. **Status:** approved (owner decision 2026-12-22); implemented on `feature/phone-otp-sign-in`
-(PR #12), pre-merge. Work Pulse side: `docs/architecture/phone_otp_sign_in.md` §2.12 and §5.1 (PR #299, **not merged,
-not deployed, off everywhere**). Supersedes CG-011-D1 and D2 (see the FD-45 update); FD-46 stands.
+**Date:** 2026-12-22. **Status:** approved (owner decision 2026-12-22); merged to `main` 2026-12-22 in PR #12 (merge
+`a92cc68`). Work Pulse side: `docs/architecture/phone_otp_sign_in.md` §2.12 and §5.1 (PR #299, merged 2026-12-22 as
+`d2864926`; not deployed and off everywhere when this entry was written). Supersedes CG-011-D1 and D2 (see the FD-45
+update); FD-46 stands. *(Status updated 2026-12-24; was: implemented on `feature/phone-otp-sign-in` (PR #12),
+pre-merge; Work Pulse PR #299 not merged, not deployed, off everywhere.)*
 
 **Decision (owner).** The user enters a mobile number and receives a code whether or not the number has an account.
 Only after a valid code:
