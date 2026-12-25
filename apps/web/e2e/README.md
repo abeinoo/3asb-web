@@ -124,3 +124,38 @@ E2E_PHONE_OUTBOX=~/RubymineProjects/WorkPulse/tmp/e2e/otp-outbox.jsonl npx playw
 - The seed switches phone sign-in **on in that database only**. Production is unaffected; nothing here sends a
   message.
 - Rate limits: 5 starts per number per 15 minutes per IP. Restart Rails (memory cache) to run again sooner.
+
+### Business join (`business-join.spec.ts`, Playwright project `join`)
+
+Search → business → employee information (with an optional email) → ID photos → submitted, then the business
+reviews the request in Work Pulse's Employee Add Requests page (`/employee_data_requests`, the one list for
+manager, self-service join and invite-link requests): approved, it becomes an employee with the applicant's data and
+both ID photos; rejected, no account ever exists. There is no code step while Work Pulse's contact verification for
+join requests is off (2026-12-26, until OTP delivery is operational): the spec checks the request and the approved
+account keep the phone and email unverified. Nothing is intercepted. It needs Work Pulse in its **test**
+environment with the E2E profile (the business must have a live activation channel to accept requests), on its
+**own disposable PostgreSQL server** with a `cluster_name` the seed checks.
+
+```sh
+# A throw-away PostgreSQL on its own port (here 5499, never 5432), e.g.
+#   initdb -D <dir> -U postgres --auth=trust && pg_ctl -D <dir> -o "-p 5499 -c cluster_name=<name>" start
+cd ~/RubymineProjects/WorkPulse            # a checkout with business discovery (2026-12-25)
+export RAILS_ENV=test WORK_PULSE_E2E=1 E2E_DB_NAME=work_pulse_3asb_e2e DB_HOST=127.0.0.1 DB_PORT=5499
+createdb -h 127.0.0.1 -p 5499 -U postgres work_pulse_3asb_e2e   # on the disposable server only
+bin/rails db:schema:load
+E2E_JOIN_SEED=$(E2E_JOIN_CLUSTER=<name> bin/rails runner ~/RubymineProjects/3asb-web/apps/web/e2e/work-pulse/seed_business_join.rb)
+bin/rails server -b 127.0.0.1 -p 3002 -P tmp/pids/e2e-join-3002.pid
+
+# Second terminal
+cd ~/RubymineProjects/3asb-web/apps/web
+E2E_WORK_PULSE_ORIGIN=http://127.0.0.1:3002 E2E_JOIN_DB_PORT=5499 E2E_JOIN_SEED='<the JSON the seed printed>' \
+npx playwright test --project join
+```
+
+- The seed creates two synthetic businesses (one accepting requests, through the audited flag service; one not)
+  and prints the reviewer's synthetic sign-in with a random password. Keep that output out of the repository.
+- The spec reads the disposable database with `psql` (port from `E2E_JOIN_DB_PORT`; 5432 is refused) to check
+  that no account exists before approval or after rejection.
+- Each run uses new synthetic applicants (Work Pulse keeps one open request per phone, national ID and email), so
+  it can be rerun on the same database. Rate limits: 5 submissions per phone per 15 minutes per IP; restart Rails
+  to clear them.

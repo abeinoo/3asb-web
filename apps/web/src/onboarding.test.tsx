@@ -182,8 +182,11 @@ describe("activation", () => {
 describe("joining with an invite link", () => {
   it("checks a pasted link, collects details, verifies the code and says the request was sent", async () => {
     renderApp({ path: "/join" });
-    await screen.findByRole("heading", { level: 1, name: "Join a business" });
+    // /join opens the business search; the invite link is one step away.
+    await screen.findByRole("heading", { level: 1, name: "Search for a business" });
     const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "I have an invite link" }));
+    await screen.findByRole("heading", { level: 1, name: "Join a business" });
     await user.type(
       screen.getByRole("textbox", { name: /^Invite link or code/ }),
       `https://work.example.test/join?registration_token=${TEST_INVITE_TOKEN}`,
@@ -216,8 +219,11 @@ describe("joining with an invite link", () => {
 
   it("says when a link is not valid, on the field", async () => {
     renderApp({ path: "/join" });
-    await screen.findByRole("heading", { level: 1, name: "Join a business" });
+    // /join opens the business search; the invite link is one step away.
+    await screen.findByRole("heading", { level: 1, name: "Search for a business" });
     const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "I have an invite link" }));
+    await screen.findByRole("heading", { level: 1, name: "Join a business" });
     await user.type(screen.getByRole("textbox", { name: /^Invite link or code/ }), "revoked-token");
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByText("This invite isn't valid anymore. Ask your business for a new link.")).toBeTruthy();
