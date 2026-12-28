@@ -100,12 +100,12 @@ async function applyToJoin(page: Page, locale: Locale, applicant: Applicant) {
   await expect(page.getByRole("heading", { level: 1, name: m["joinRequest.infoTitle"] })).toBeVisible();
   // Work Pulse's own rule, before anything is stored: one name is not enough.
   await page.getByLabel(m["joinRequest.field.fullName"]!).fill("Salma");
-  await page.getByLabel(m["joinRequest.field.dateOfBirth"]!).fill("1995-04-12");
   await page.getByRole("textbox", { name: new RegExp(`^${m["auth.phone"]}`) }).fill(applicant.phone);
   await page.getByRole("textbox", { name: new RegExp(`^${m["joinRequest.field.email"]}`) }).fill(applicant.email);
   await page.getByLabel(m["joinRequest.field.nationalId"]!).fill(applicant.nationalId);
   await page.getByLabel(m["joinRequest.field.idExpiry"]!).fill("2031-01-01");
-  // No start date: the reviewer sets the hire date at approval.
+  // No date of birth (it is read from the national ID) and no start date (the reviewer sets the hire date at approval).
+  await expect(page.getByLabel(/Date of birth|تاريخ الميلاد/)).toHaveCount(0);
   await expect(page.getByLabel(/Start date|تاريخ بدء العمل/)).toHaveCount(0);
   await page.getByLabel(m["joinRequest.field.emergencyPhone"]!).fill("01098765432");
   await page.getByLabel(new RegExp(`^${m["joinRequest.field.notes"]}`)).fill("Synthetic E2E applicant.");

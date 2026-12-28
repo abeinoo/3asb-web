@@ -33,7 +33,6 @@ function setDate(label: RegExp, value: string) {
 
 async function fillProfile(user: ReturnType<typeof userEvent.setup>, overrides: { fullName?: string; nationalId?: string } = {}) {
   await user.type(screen.getByRole("textbox", { name: /^Full name/ }), overrides.fullName ?? "Salma Synthetic Test");
-  setDate(/^Date of birth/, "1995-04-12");
   await user.type(screen.getByRole("textbox", { name: /^Mobile number/ }), "0101 234 5678");
   await user.type(screen.getByRole("textbox", { name: /^National ID number/ }), overrides.nationalId ?? "29504120101234");
   setDate(/^ID expiry date/, "2030-01-01");
@@ -300,6 +299,96 @@ describe("joining a business from the directory", () => {
     expect(alert.textContent).not.toContain("server text");
     expect(screen.getByRole("heading", { level: 1, name: "Your national ID" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Send request" })).toBeTruthy();
+  });
+});
+
+describe("date of birth from the national ID", () => {
+  const nationalId = () => screen.getByRole("textbox", { name: /^National ID number/ });
+  const VALIDATE = "POST /api/v1/business_join_requests/validate";
+  const sentProfile = () => bodyOf(VALIDATE)!["profile"] as Record<string, unknown>;
+
+  it("asks for no date of birth, and says where it comes from", async () => {
+    const { user } = await openSearch();
+    await chooseNile(user);
+    expect(screen.queryByLabelText(/Date of birth/)).toBeNull();
+    expect(document.querySelector('input[name="date_of_birth"], input[type="date"][autocomplete="bday"]')).toBeNull();
+    expect(screen.getByText("The 14 digits on your ID card. Your date of birth is taken from it.")).toBeTruthy();
+  });
+
+  it("sends the date the ID encodes, and the new one after the ID changes", async () => {
+    const { user } = await openSearch();
+    await chooseNile(user);
+    await fillProfile(user, { nationalId: "29604150101234" });
+    await user.clear(nationalId());
+    await user.type(nationalId(), "30506070101234");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await screen.findByRole("heading", { level: 1, name: "Your national ID" });
+    expect(sentProfile()["national_id"]).toBe("30506070101234");
+    expect(sentProfile()["date_of_birth"]).toBe("2005-06-07");
+  });
+
+  it("refuses an incomplete ID next to the field, and sends nothing", async () => {
+    const { user } = await openSearch();
+    await chooseNile(user);
+    await fillProfile(user, { nationalId: "2950412010123" });
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText("The national ID must be exactly 14 digits.")).toBeTruthy();
+    expect(nationalId().getAttribute("aria-invalid")).toBe("true");
+    expect(bodyOf(VALIDATE)).toBeUndefined();
+    expect(screen.getByRole("heading", { level: 1, name: "Your employee information" })).toBeTruthy();
+
+    // Completing it clears the error and lets the step go on, with the date it encodes.
+    await user.type(nationalId(), "4");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await screen.findByRole("heading", { level: 1, name: "Your national ID" });
+    expect(sentProfile()["date_of_birth"]).toBe("1995-04-12");
+  });
+
+  it("refuses 14 digits that encode no valid birth date, and sends nothing", async () => {
+    const { user } = await openSearch();
+    await chooseNile(user);
+    await fillProfile(user, { nationalId: "29502300101234" }); // 30 February
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText("Check this number: the date of birth in it isn't valid.")).toBeTruthy();
+    expect(bodyOf(VALIDATE)).toBeUndefined();
+
+    await user.clear(nationalId());
+    await user.type(nationalId(), "39901010101234"); // 2099, in the future
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText("Check this number: the date of birth in it isn't valid.")).toBeTruthy();
+    expect(bodyOf(VALIDATE)).toBeUndefined();
+  });
+
+  it("shows Work Pulse's refusal of the date of birth on the national ID", async () => {
+    server.use(
+      http.post("*/api/v1/business_join_requests/validate", () =>
+        HttpResponse.json(standardError("validation_failed", "req-422", [{ field: "date_of_birth", code: "too_old", message: "server text" }]), { status: 422 }),
+      ),
+    );
+    const { user } = await openSearch();
+    await chooseNile(user);
+    await fillProfile(user);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText("Check this number: the date of birth in it isn't valid.")).toBeTruthy();
+    expect(screen.queryByText("server text")).toBeNull();
+    expect(nationalId().getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("asks for no date of birth in Arabic, and explains an invalid ID in Arabic", async () => {
+    const { user } = await openSearch("ar");
+    await user.type(screen.getByRole("searchbox", { name: ar.messages["joinRequest.searchLabel"] }), "nile");
+    await user.click(await screen.findByRole("button", { name: /Nile Bakery/ }));
+    await user.click(await screen.findByRole("button", { name: ar.messages["joinRequest.continue"] }));
+    await screen.findByRole("heading", { level: 1, name: ar.messages["joinRequest.infoTitle"] });
+    expect(document.documentElement.getAttribute("dir")).toBe("rtl");
+    expect(screen.queryByLabelText(/تاريخ الميلاد|Date of birth/)).toBeNull();
+    expect(screen.getByText(ar.messages["joinRequest.field.nationalIdHint"])).toBeTruthy();
+
+    const idField = screen.getByRole("textbox", { name: new RegExp(`^${ar.messages["joinRequest.field.nationalId"]}`) });
+    await user.type(idField, "٢٩٥٠٢٣٠٠١٠١٢٣٤"); // 30 February, in Arabic-Indic digits
+    await user.click(screen.getByRole("button", { name: ar.messages["joinRequest.continue"] }));
+    expect(await screen.findByText(ar.messages["joinRequest.fieldError.national_id_date"])).toBeTruthy();
+    expect(bodyOf(VALIDATE)).toBeUndefined();
   });
 });
 

@@ -10,8 +10,13 @@ import { Notice } from "../components/States";
 import { useT } from "../i18n/useT";
 import { fieldErrorMessageId, isDocumentField } from "./fieldErrors";
 import join from "./Join.module.css";
+import { birthDateFromNationalId, nationalIdProblem } from "./nationalId";
 
-/** The form's values: every profile field as text; the mobile number as region + typed digits. */
+/**
+ * The form's values: every profile field as text; the mobile number as region +
+ * typed digits. date_of_birth has no input: it is the date the national ID
+ * encodes (./nationalId), empty while the ID encodes none.
+ */
 export interface ProfileDraft {
   full_name: string;
   date_of_birth: string;
@@ -27,8 +32,12 @@ export interface ProfileDraft {
   applicant_notes: string;
 }
 
-/** The input named for each profile field; the mobile number is PhoneField's "phone". */
-const INPUT_FOR: Partial<Record<string, string>> = { phone_number: "phone" };
+/**
+ * The input named for each profile field: the mobile number is PhoneField's
+ * "phone", and the date of birth, which comes from the national ID, is shown on
+ * the national ID.
+ */
+const INPUT_FOR: Partial<Record<string, string>> = { phone_number: "phone", date_of_birth: "national_id" };
 
 export function inputNameFor(field: string): string {
   return INPUT_FOR[field] ?? field;
@@ -74,21 +83,37 @@ export interface ProfileStepProps {
  * contact verification is off, and the business sees them as unverified. The job
  * title and the hire date are the business's to set (the hire date by the reviewer,
  * at approval), so neither is asked for.
+ *
+ * The date of birth is not asked for: it is read from the national ID
+ * (./nationalId) and sent with the profile. An ID that encodes no valid date is
+ * an error on the national ID, and the step cannot be submitted with it. Work
+ * Pulse validates the date again, and the reviewer sees whether it matches the ID.
  */
 export function ProfileStep({ headingRef, draft, onChange, errors, checking, failure, onSubmit, onBack }: ProfileStepProps) {
   const t = useT();
-  const set = (name: keyof ProfileDraft) => (value: string) => onChange({ ...draft, [name]: value });
+  const set = (name: keyof ProfileDraft) => (value: string) =>
+    onChange(
+      name === "national_id"
+        ? { ...draft, national_id: value, date_of_birth: birthDateFromNationalId(value) ?? "" }
+        : { ...draft, [name]: value },
+    );
 
   const validationErrors: Record<string, string> = {};
   for (const [field, detail] of errors ?? []) {
     if (field === "" || isDocumentField(field)) continue;
+    // A refused date of birth is a problem with the ID it came from; the ID's own error comes first.
+    if (field === "date_of_birth") {
+      validationErrors["national_id"] ??= t("joinRequest.fieldError.national_id_date");
+      continue;
+    }
     validationErrors[inputNameFor(field)] = t(fieldErrorMessageId(detail));
   }
   const hasFieldErrors = Object.keys(validationErrors).length > 0;
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!checking) onSubmit();
+    // The browser refuses an invalid national ID first (validate below); this also holds without it.
+    if (!checking && draft.date_of_birth !== "") onSubmit();
   };
 
   const renderField = (spec: FieldSpec) => (
@@ -99,6 +124,7 @@ export function ProfileStep({ headingRef, draft, onChange, errors, checking, fai
       onChange={set(spec.name)}
       isRequired={spec.required}
       isDisabled={checking}
+      validate={spec.name === "national_id" ? (value: string) => nationalIdMessage(value, t) : undefined}
       type={spec.type ?? "text"}
       className={styles.field}
     >
@@ -152,19 +178,6 @@ export function ProfileStep({ headingRef, draft, onChange, errors, checking, fai
             <Text slot="description" className={styles.hint}>
               {t("joinRequest.field.fullNameHint")}
             </Text>
-            <FieldError className={styles.error}>{(state) => errorText(state, t)}</FieldError>
-          </TextField>
-          <TextField
-            name="date_of_birth"
-            type="date"
-            value={draft.date_of_birth}
-            onChange={set("date_of_birth")}
-            isRequired
-            isDisabled={checking}
-            className={styles.field}
-          >
-            <FieldLabel label={t("joinRequest.field.dateOfBirth")} optional={false} />
-            <Input className={styles.input} autoComplete="bday" />
             <FieldError className={styles.error}>{(state) => errorText(state, t)}</FieldError>
           </TextField>
           <PhoneField
@@ -235,6 +248,13 @@ function FieldLabel({ label, optional }: { label: string; optional: boolean }) {
       {optional ? <span className={styles.muted}> ({t("joinRequest.optional")})</span> : null}
     </Label>
   );
+}
+
+/** Why the national ID gives no date of birth, in the UI's words; null while it is empty (required says so) or valid. */
+function nationalIdMessage(value: string, t: (id: ShellMessageId) => string): string | null {
+  const problem = nationalIdProblem(value);
+  if (problem === null || problem === "blank") return null;
+  return t(problem === "length" ? "joinRequest.fieldError.invalid_national_id" : "joinRequest.fieldError.national_id_date");
 }
 
 /** A missing or malformed value in the UI's words; anything else is Work Pulse's code, already translated. */
