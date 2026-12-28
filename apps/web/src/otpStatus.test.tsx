@@ -120,12 +120,15 @@ async function advance(ms: number) {
 
 type Labels = (typeof shellCatalogs)["en"]["messages"];
 
-/** Invite link → details → code step, in the given language. */
+/** Search → "I have an invite link" → link → details → code step, in the given language. */
 async function reachRegistrationCode(locale: "en" | "ar" = "en") {
   const m: Labels = shellCatalogs[locale].messages;
   const rendered = renderApp({ path: "/join", locale });
-  await screen.findByRole("heading", { level: 1, name: m["join.title"] });
+  // /join opens the business search; the invite link is one step away.
+  await screen.findByRole("heading", { level: 1, name: m["joinRequest.searchTitle"] });
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await user.click(screen.getByRole("button", { name: m["joinRequest.haveInvite"] }));
+  await screen.findByRole("heading", { level: 1, name: m["join.title"] });
   await user.type(screen.getByRole("textbox", { name: new RegExp("^" + m["join.link"]) }), TEST_INVITE_TOKEN);
   await user.click(screen.getByRole("button", { name: m["signIn.continue"] }));
   await screen.findByRole("heading", { level: 1, name: m["join.detailsTitle"] });

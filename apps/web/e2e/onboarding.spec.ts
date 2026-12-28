@@ -12,8 +12,8 @@ const WIDTHS = [320, 768, 1280] as const;
 const SCHEMES = ["light"] as const;
 
 const MORE = {
-  en: { welcome: "Get started with 3asb", getStarted: "Get started", activate: "Set up your account", join: "Join a business", sendCode: "Send code", unavailable: "This way of sending codes isn't available right now", invalidLink: "This invite isn't valid anymore", invite: "Invite link or code", forgot: "Forgot password?", forgotTitle: "Forgot your password?", proto: "Verify your phone", protoInvalid: "Invalid code" },
-  ar: { welcome: "ابدأ مع عصب", getStarted: "ابدأ الآن", activate: "جهّز حسابك", join: "انضم إلى نشاط تجاري", sendCode: "أرسل الرمز", unavailable: "طريقة الإرسال هذه غير متاحة الآن", invalidLink: "هذه الدعوة لم تعد صالحة", invite: "رابط الدعوة أو الرمز", forgot: "نسيت كلمة المرور؟", forgotTitle: "نسيت كلمة المرور؟", proto: "تحقّق من رقم جوالك", protoInvalid: "رمز غير صحيح" },
+  en: { welcome: "Get started with 3asb", getStarted: "Get started", activate: "Set up your account", join: "Join a business", sendCode: "Send code", unavailable: "This way of sending codes isn't available right now", invalidLink: "This invite isn't valid anymore", invite: "Invite link or code", forgot: "Forgot password?", forgotTitle: "Forgot your password?", proto: "Verify your phone", protoInvalid: "Invalid code", haveInvite: "I have an invite link" },
+  ar: { welcome: "ابدأ مع عصب", getStarted: "ابدأ الآن", activate: "جهّز حسابك", join: "انضم إلى نشاط تجاري", sendCode: "أرسل الرمز", unavailable: "طريقة الإرسال هذه غير متاحة الآن", invalidLink: "هذه الدعوة لم تعد صالحة", invite: "رابط الدعوة أو الرمز", forgot: "نسيت كلمة المرور؟", forgotTitle: "نسيت كلمة المرور؟", proto: "تحقّق من رقم جوالك", protoInvalid: "رمز غير صحيح", haveInvite: "لدي رابط دعوة" },
 } as const satisfies Record<Locale, Record<string, string>>;
 
 async function settle(page: Page) {
@@ -92,6 +92,8 @@ for (const locale of LOCALES) {
 
     test("an unknown invite link is refused on the field", async ({ page }) => {
       await page.goto("/join");
+      // /join opens the business search; the invite link is one step away.
+      await page.getByRole("button", { name: more.haveInvite }).click();
       await page.getByRole("textbox", { name: more.invite }).fill("synthetic-unknown-token");
       await page.getByRole("button", { name: copy.continue, exact: true }).click();
       await expect(page.getByText(more.invalidLink)).toBeVisible();

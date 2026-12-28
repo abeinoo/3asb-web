@@ -209,6 +209,7 @@ export const handlers = [
   ...googleHandlers(),
   ...emailOtpHandlers(),
   ...phoneOtpHandlers(),
+  ...businessJoinHandlers(),
 ];
 
 /** A standard-envelope write with CSRF, logging and the body recorded. */
@@ -531,6 +532,119 @@ function phoneOtpHandlers() {
     http.post("*/api/v1/auth/phone_otp/tokens", () => {
       backend.log.push("POST /api/v1/auth/phone_otp/tokens");
       return HttpResponse.json(standardError("bad_request", "req-wrong-realm"), { status: 400 });
+    }),
+  ];
+}
+
+/**
+ * The public business directory and self-service join requests (Work Pulse
+ * 2026-12-25), in short: a name search over DIRECTORY with page-number
+ * pagination; validate / verify check the employee fields the way Work Pulse
+ * names its errors (field + code); verify is multipart and needs both ID photos.
+ * A business that isn't accepting requests answers otp.unavailable.
+ */
+export const DIRECTORY = [
+  { id: "biz-nile", name: "Nile Bakery", branch_count: 3, accepting_requests: true, logo_url: null },
+  { id: "biz-delta", name: "Delta Bakery", branch_count: 1, accepting_requests: false, logo_url: null },
+  ...Array.from({ length: 22 }, (_, index) => ({
+    id: `biz-chain-${index + 1}`,
+    name: `Chain Store ${String(index + 1).padStart(2, "0")}`,
+    branch_count: index,
+    accepting_requests: true,
+    logo_url: null,
+  })),
+];
+
+const JOIN_REQUIRED = [
+  "full_name",
+  "national_id",
+  "phone_number",
+  "date_of_birth",
+  "identity_card_expiry_date",
+  "emergency_contact_phone",
+];
+
+function profileProblems(profile: Record<string, unknown>): { field: string; code: string; message: string }[] {
+  const problems: { field: string; code: string; message: string }[] = [];
+  for (const field of JOIN_REQUIRED) {
+    if (typeof profile[field] !== "string" || profile[field] === "") problems.push({ field, code: "blank", message: "server text" });
+  }
+  const nationalId = profile["national_id"];
+  if (typeof nationalId === "string" && nationalId !== "" && !/^\d{14}$/.test(nationalId)) {
+    problems.push({ field: "national_id", code: "invalid_national_id", message: "server text" });
+  }
+  const name = profile["full_name"];
+  if (typeof name === "string" && name !== "" && name.trim().split(/\s+/).length < 2) {
+    problems.push({ field: "full_name", code: "needs_two_parts", message: "server text" });
+  }
+  return problems;
+}
+
+const joinInvalid = (details: { field: string; code: string; message: string }[]) =>
+  HttpResponse.json(standardError("validation_failed", "req-join-422", details), { status: 422 });
+
+function acceptingBusiness(id: unknown): boolean {
+  return DIRECTORY.some((business) => business.id === id && business.accepting_requests);
+}
+
+function businessJoinHandlers() {
+  return [
+    http.get("*/api/v1/business_directory", ({ request }) => {
+      backend.log.push("GET /api/v1/business_directory");
+      const url = new URL(request.url);
+      const query = (url.searchParams.get("q") ?? "").trim().toLowerCase();
+      if (query.length < 2) return joinInvalid([{ field: "q", code: "too_short", message: "server text" }]);
+      const page = Number(url.searchParams.get("page") ?? "1");
+      const perPage = Number(url.searchParams.get("per_page") ?? "20");
+      const matches = DIRECTORY.filter((business) => business.name.toLowerCase().includes(query));
+      const totalPages = Math.max(1, Math.ceil(matches.length / perPage));
+      return HttpResponse.json({
+        ...standardSuccess(matches.slice((page - 1) * perPage, page * perPage)),
+        meta: {
+          pagination: {
+            page,
+            per_page: perPage,
+            total: matches.length,
+            total_pages: totalPages,
+            next_page: page < totalPages ? page + 1 : null,
+            previous_page: page > 1 ? page - 1 : null,
+          },
+        },
+      });
+    }),
+    write("/api/v1/business_join_requests/validate", (body) => {
+      if (!acceptingBusiness(body["business_id"])) return otpFailure("unavailable");
+      const problems = profileProblems((body["profile"] ?? {}) as Record<string, unknown>);
+      return problems.length > 0 ? joinInvalid(problems) : HttpResponse.json(standardSuccess({ valid: true }));
+    }),
+    // Contact verification is off (Work Pulse 2026-12-26): the OTP steps of the directory flow answer 404.
+    ...["", "/resend", "/status", "/verify"].map((suffix) =>
+      write(`/api/v1/business_join_requests${suffix}`, () => HttpResponse.json(standardError("not_found", "req-join-404"), { status: 404 })),
+    ),
+    http.post("*/api/v1/business_join_requests/submit", async ({ request }) => {
+      const route = "POST /api/v1/business_join_requests/submit";
+      backend.log.push(route);
+      if (!csrfOk(request)) return HttpResponse.json(legacyError("csrf refused"), { status: 403 });
+      const form = await request.formData();
+      const body: Record<string, unknown> = {};
+      const profile: Record<string, unknown> = {};
+      for (const [key, value] of form.entries()) {
+        const field = /^profile\[(.+)\]$/.exec(key)?.[1];
+        const recorded = typeof value === "string" ? value : { name: value.name, type: value.type, size: value.size };
+        if (field) profile[field] = recorded;
+        else body[key] = recorded;
+      }
+      body["profile"] = profile;
+      backend.bodies.push({ route, body });
+      if (!DIRECTORY.some((business) => business.id === body["business_id"])) {
+        return HttpResponse.json(standardError("not_found", "req-join-404"), { status: 404 });
+      }
+      if (!acceptingBusiness(body["business_id"])) return otpFailure("unavailable");
+      const problems = profileProblems(profile);
+      for (const side of ["id_front", "id_back"]) {
+        if (typeof profile[side] !== "object") problems.push({ field: side, code: "blank", message: "server text" });
+      }
+      return problems.length > 0 ? joinInvalid(problems) : HttpResponse.json(standardSuccess({ status: "submitted" }), { status: 202 });
     }),
   ];
 }

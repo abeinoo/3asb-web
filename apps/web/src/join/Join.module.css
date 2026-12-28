@@ -1,0 +1,210 @@
+/*
+ * Business search and the self-service join request. Built only from the Khatm
+ * tokens and roles the auth layout already defines (Auth.module.css); no new
+ * colours, fonts or motion.
+ */
+
+.searchRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-2);
+}
+
+.status {
+  color: var(--3asb-role-text-secondary);
+  font-size: var(--3asb-type-body-sm-font-size);
+  line-height: var(--3asb-type-body-sm-line-height);
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--layout-space-4);
+  inline-size: 100%;
+  padding: var(--layout-space-4);
+  border: var(--layout-focus-width) solid var(--3asb-candidate-nuqta-sand);
+  border-radius: var(--layout-radius-card);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color var(--3asb-motion-duration-fast) var(--3asb-motion-ease-standard);
+}
+
+.card[data-hovered],
+.card[data-focus-visible] {
+  border-color: var(--nuqta-ink);
+}
+
+.card[data-focus-visible] {
+  outline: var(--layout-focus-width) solid var(--nuqta-ink);
+  outline-offset: var(--layout-focus-width);
+}
+
+.logo {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  inline-size: var(--layout-control-height);
+  block-size: var(--layout-control-height);
+  border-radius: var(--layout-radius-control);
+  background: var(--3asb-candidate-nuqta-sand);
+  font-weight: var(--3asb-font-weight-semibold);
+}
+
+.logo img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  background: var(--3asb-candidate-nuqta-paper);
+}
+
+.cardText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-1);
+  min-inline-size: 0;
+}
+
+.cardName {
+  overflow-wrap: anywhere;
+  font-weight: var(--3asb-font-weight-semibold);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--layout-space-2);
+  color: var(--3asb-role-text-secondary);
+  font-size: var(--3asb-type-body-sm-font-size);
+  line-height: var(--3asb-type-body-sm-line-height);
+}
+
+.closed {
+  padding: 0 var(--layout-space-2);
+  border: var(--layout-border-width) dashed var(--3asb-role-text-secondary);
+  border-radius: var(--layout-radius-control);
+  color: var(--3asb-role-text);
+}
+
+.progressLabel {
+  font-size: var(--3asb-type-body-sm-font-size);
+  line-height: var(--3asb-type-body-sm-line-height);
+}
+
+.steps {
+  margin: 0;
+  color: var(--3asb-role-text-secondary);
+  font-size: var(--3asb-type-body-sm-font-size);
+  font-weight: var(--3asb-font-weight-semibold);
+  line-height: var(--3asb-type-body-sm-line-height);
+}
+
+.fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.legend {
+  margin-block-end: var(--layout-space-1);
+  padding: 0;
+  font-weight: var(--3asb-font-weight-semibold);
+}
+
+.textarea {
+  inline-size: 100%;
+  min-block-size: calc(var(--layout-control-height) * 2);
+  padding: var(--layout-space-2) var(--layout-space-3);
+  font: inherit;
+  resize: vertical;
+}
+
+.photos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--layout-space-4);
+}
+
+@media (min-width: 36rem) {
+  .photos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.photo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-2);
+  margin: 0;
+}
+
+.preview {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 85.6 / 54; /* an ID-1 card */
+  border: var(--layout-focus-width) dashed var(--3asb-candidate-nuqta-sand);
+  border-radius: var(--layout-radius-card);
+  color: var(--3asb-role-text-secondary);
+}
+
+.preview[data-filled] {
+  border-style: solid;
+}
+
+.preview img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+/* The native file input is visually hidden (still focusable); its label is the visible button. */
+.pick {
+  inline-size: 100%;
+}
+
+.fileInput:focus-visible + .pick {
+  outline: var(--layout-focus-width) solid var(--3asb-role-text);
+  outline-offset: 2px;
+}
+
+.progress {
+  inline-size: 100%;
+  block-size: var(--layout-space-2);
+  accent-color: var(--3asb-candidate-nuqta-teal);
+}
+
+.pending {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 0 var(--layout-space-2);
+  border-radius: var(--layout-radius-control);
+  background: var(--3asb-candidate-nuqta-marigold);
+  color: var(--nuqta-ink);
+  font-size: var(--3asb-type-body-sm-font-size);
+  font-weight: var(--3asb-font-weight-semibold);
+  line-height: var(--3asb-type-body-sm-line-height);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--layout-space-3);
+}
