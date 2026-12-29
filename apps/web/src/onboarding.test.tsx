@@ -12,10 +12,14 @@ import { renderApp } from "./test/renderApp";
 const bodyOf = (route: string) => backend.bodies.filter((entry) => entry.route === route).at(-1)?.body;
 
 describe("New to 3asb", () => {
-  it("is reachable from sign-in and offers only what Work Pulse supports", async () => {
-    const { app } = renderApp({ path: "/sign-in" });
+  it("is not linked from sign-in: the sign-in page is the single entry point (FD-51)", async () => {
+    renderApp({ path: "/sign-in" });
     await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
-    await userEvent.setup().click(screen.getByRole("link", { name: "Get started" }));
+    expect(screen.queryByRole("link", { name: "Get started" })).toBeNull();
+  });
+
+  it("offers only what Work Pulse supports", async () => {
+    const { app } = renderApp({ path: "/welcome" });
     await screen.findByRole("heading", { level: 1, name: "Get started with 3asb" });
     expect(app.router.state.location.pathname).toBe("/welcome");
 

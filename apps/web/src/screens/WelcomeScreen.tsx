@@ -5,8 +5,10 @@ import { useDocumentTitle } from "../i18n/useDocumentTitle";
 import { useT } from "../i18n/useT";
 
 /**
- * "New to 3asb?": what Work Pulse actually supports for someone without a
- * password. Shown to everyone, never because of a number typed at sign-in.
+ * Get Started: what Work Pulse actually supports for someone without an account.
+ * Reached after a valid sign-in code for a number or address with no account
+ * (FD-50, FD-51), never before one: sign-in has no separate link to it, so it
+ * reveals nothing about an account that was not proven first. Its address is public.
  *
  * - Join an existing business → registration request through the business's invite link.
  * - My business already added me → first-time activation (enumeration-safe).

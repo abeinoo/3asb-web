@@ -1573,7 +1573,7 @@ existing Get Started page `/welcome` (Join an existing business, My business alr
 - Nothing else changes: no session, no realm, no `/me`, nothing created. `/welcome` only offers links.
 - An existing eligible account still signs in and opens the app (FD-46, FD-47).
 - The other phone outcomes (inactive, pending activation, unavailable) keep the outcome screens of FD-47.
-- Email code and Google sign-in keep FD-47's in-place outcome screen.
+- Email code and Google sign-in keep FD-47's in-place outcome screen (email: changed by FD-51).
 - The account is decided only by Work Pulse, after the code; the screen only follows its answer. Before a valid code
   everything reads the same for every number (FD-47 point 1).
 
@@ -1581,6 +1581,31 @@ existing Get Started page `/welcome` (Join an existing business, My business alr
 number after its valid code → `/welcome`, no session).
 
 **Where:** `apps/web/src/screens/SignInScreen.tsx`.
+
+## FD-51: Sign-in is the single entry point; an email with no account goes to Get Started
+
+**Date:** 2026-12-29. **Status:** implemented on `feature/phone-no-account-welcome`; not merged, not deployed.
+Work Pulse is unchanged: the email code session answers `422 auth.no_account` exactly as the phone one does
+(`AccountOutcomes`, shared by `email_otps_controller.rb` and `phone_otps_controller.rb`).
+
+**Decision (owner, 2026-12-29).** Existing and new people start in the same place: `/sign-in`.
+- The first screen no longer has "New to 3asb? Get started". It offers the mobile number with one Continue, then
+  "or", Continue with email and Google (FD-46). Nobody chooses between signing in and getting started before
+  entering a contact.
+- Its intro no longer says "Welcome back"; the email step's intro neither (en + ar).
+- After a valid **email** code whose outcome is `no_account`, the screen goes to `/welcome`, as FD-50 does for the
+  phone. The navigation replaces the spent code step; the address is not carried to `/welcome`.
+- Unchanged: no account is revealed before a valid code; nothing is created; no session; the other email outcomes
+  (inactive, pending activation, unavailable) and every Google outcome keep FD-47's outcome screens.
+- `/welcome` is static: it shows Join, My business already added me, and Create a new business as not available
+  (Work Pulse has no business sign-up, CG-011). It does not read the answer's `next_steps`, so a `join_workspace`
+  marked unavailable by Work Pulse is still shown as a link (the join step itself then decides), as under FD-50.
+
+**Tests:** `src/emailSignIn.test.tsx` ("unknown email: opens Get Started …", "… Back does not return …", the first
+screen in English and Arabic: no Get started link), `src/onboarding.test.tsx` ("is not linked from sign-in …").
+
+**Where:** `apps/web/src/screens/SignInScreen.tsx`, `apps/web/src/screens/WelcomeScreen.tsx` (comment),
+`packages/i18n/catalogs/{en,ar}/shell.json`.
 
 ## FD-52: Public Privacy Policy and data deletion instructions
 
