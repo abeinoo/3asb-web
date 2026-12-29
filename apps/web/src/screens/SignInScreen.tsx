@@ -264,7 +264,12 @@ export function SignInScreen() {
           challenge={phoneAttempt.challenge}
           headingRef={heading}
           onSignedIn={signedIn}
-          onOutcome={(outcome) => showOutcome(outcome, { kind: "phone", phone: phoneAttempt.phone })}
+          onOutcome={(outcome) =>
+            // A proven number with no account goes to Get Started (FD-50); the other outcomes stay here.
+            outcome.kind === "no_account"
+              ? void navigate({ to: "/welcome", replace: true })
+              : showOutcome(outcome, { kind: "phone", phone: phoneAttempt.phone })
+          }
           onRestart={() => void go(undefined, true)}
         />
       ) : step === "code" && attempt.challenge ? (

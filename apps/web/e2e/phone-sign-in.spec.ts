@@ -64,23 +64,23 @@ test("an unknown number gets the same screen and a real code (FD-47)", async ({ 
   await codeFor(numbers.phone!, phoneBefore);
 });
 
-test("an unknown number, after its valid code: Join / Create choices, and no session", async ({ page, context }) => {
+test("an unknown number, after its valid code: Get Started (/welcome), and no session (FD-50)", async ({ page, context }) => {
   const requests = watch(page);
   const before = latestCode(numbers.unknown!);
   await requestCode(page, numbers.unknown!);
   const code = await codeFor(numbers.unknown!, before);
   await page.getByRole("textbox", { name: /^6-digit code/ }).fill(code);
 
-  await expect(page.getByRole("heading", { level: 1, name: "No 3asb account uses this mobile number" })).toBeVisible();
+  // Work Pulse decides, after the code: 422 auth.no_account; the screen only follows it to Get Started.
+  await expect(page).toHaveURL(/\/welcome$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Get started with 3asb" })).toBeVisible();
   const verify = requests.find((request) => pathOf(request) === "POST /api/v1/auth/phone_otp/session");
   const response = await verify!.response();
   expect(response?.status()).toBe(422);
   expect(JSON.stringify(await response!.json())).toContain("auth.no_account");
   expect(await page.getByRole("link", { name: "Join an existing business" }).getAttribute("href")).toBe("/join");
+  expect(await page.getByRole("link", { name: "My business already added me" }).getAttribute("href")).toBe("/activate");
   await expect(page.getByRole("link", { name: "Create a new business" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { level: 3, name: "Create a new business" }).locator("xpath=ancestor::li")).toContainText(
-    "Not available yet",
-  );
 
   // Confirming the number is not a sign-in: no cookie, no realm, no /me in the phone realm.
   expect((await context.cookies()).find((entry) => entry.name === "wp_phone_session")).toBeUndefined();
