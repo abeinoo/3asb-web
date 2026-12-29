@@ -302,6 +302,67 @@ describe("joining a business from the directory", () => {
   });
 });
 
+/** Work Pulse's answer when the business does not accept join requests (its own setting). */
+const notAccepting = () =>
+  HttpResponse.json(standardError("business_rule_violation", "req-join-closed", [{ code: "join_request.not_accepting", message: "server text" }]), {
+    status: 422,
+  });
+
+describe("a business that stops accepting requests during the flow", () => {
+  it("goes back to the business, now not accepting, when the information check is refused", async () => {
+    server.use(http.post("*/api/v1/business_join_requests/validate", () => notAccepting()));
+    const { user } = await openSearch();
+    await chooseNile(user);
+    await fillProfile(user);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    await screen.findByRole("heading", { level: 1, name: "Join this business?" });
+    expect(screen.getByText(/stopped accepting join requests a moment ago/)).toBeTruthy();
+    expect(screen.queryByText("server text")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    expect(bodyOf(SUBMIT)).toBeUndefined();
+  });
+
+  it("goes back to the business when the request itself is refused, and lets the applicant choose another", async () => {
+    server.use(http.post("*/api/v1/business_join_requests/submit", () => notAccepting()));
+    const { user } = await openSearch();
+    await toDocuments(user);
+    await addPhotos(user);
+    await user.click(screen.getByRole("button", { name: "Send request" }));
+
+    await screen.findByRole("heading", { level: 1, name: "Join this business?" });
+    expect(screen.getByText(/your request wasn't sent/)).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Request sent" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Choose another business" }));
+    await screen.findByRole("heading", { level: 1, name: "Search for a business" });
+    // Choosing again starts clean: the business shows its own state from the directory.
+    await user.click(await screen.findByRole("button", { name: /Nile Bakery/ }));
+    await screen.findByRole("heading", { level: 1, name: "Join this business?" });
+    expect(screen.queryByText(/stopped accepting/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeTruthy();
+  });
+
+  it("explains it in Arabic", async () => {
+    server.use(http.post("*/api/v1/business_join_requests/validate", () => notAccepting()));
+    const { user } = await openSearch("ar");
+    const m = ar.messages;
+    await user.type(screen.getByRole("searchbox", { name: m["joinRequest.searchLabel"] }), "nile");
+    await user.click(await screen.findByRole("button", { name: /Nile Bakery/ }));
+    await user.click(await screen.findByRole("button", { name: m["joinRequest.continue"] }));
+    await screen.findByRole("heading", { level: 1, name: m["joinRequest.infoTitle"] });
+    const field = (key: keyof typeof m) => screen.getByRole("textbox", { name: new RegExp(`^${m[key]}`) });
+    await user.type(field("joinRequest.field.fullName"), "سلمى اختبار تجريبي");
+    await user.type(field("joinRequest.field.phone"), "0101 234 5678");
+    await user.type(field("joinRequest.field.nationalId"), "29504120101234");
+    setDate(new RegExp(`^${m["joinRequest.field.idExpiry"]}`), "2030-01-01");
+    await user.type(field("joinRequest.field.emergencyPhone"), "01098765432");
+    await user.click(screen.getByRole("button", { name: m["joinRequest.continue"] }));
+
+    expect(await screen.findByText(m["joinRequest.stoppedAccepting"])).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: m["joinRequest.selectedTitle"] })).toBeTruthy();
+  });
+});
+
 describe("date of birth from the national ID", () => {
   const nationalId = () => screen.getByRole("textbox", { name: /^National ID number/ });
   const VALIDATE = "POST /api/v1/business_join_requests/validate";

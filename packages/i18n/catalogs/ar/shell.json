@@ -272,6 +272,7 @@
     "joinRequest.selectedBusiness": "النشاط",
     "joinRequest.changeBusiness": "اختر نشاطًا آخر",
     "joinRequest.notAcceptingBody": "هذا النشاط لا يستقبل طلبات انضمام في عصب حاليًا. اطلب من النشاط تفعيلها، أو اختر نشاطًا آخر.",
+    "joinRequest.stoppedAccepting": "توقّف هذا النشاط عن استقبال طلبات الانضمام قبل لحظات، لذلك لم يُرسَل طلبك. يمكنك اختيار نشاط آخر.",
     "joinRequest.continue": "متابعة",
     "joinRequest.back": "رجوع",
     "joinRequest.stepOf": "الخطوة {step} من {total}",

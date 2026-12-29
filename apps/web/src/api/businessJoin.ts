@@ -152,6 +152,18 @@ function parseJson(text: string): unknown {
   }
 }
 
+/** Work Pulse's refusal detail when the business does not accept join requests (its own setting). */
+export const NOT_ACCEPTING_CODE = "join_request.not_accepting";
+
+/**
+ * Whether Work Pulse refused because the business does not accept join requests: validate and submit
+ * answer 422 business_rule_violation with this detail code, also when the business switched them off
+ * after the search.
+ */
+export function isNotAcceptingRequests(error: unknown): boolean {
+  return error instanceof ApiError && error.details.some((detail) => detail.code === NOT_ACCEPTING_CODE);
+}
+
 /** The field-level details of a validation_failed answer, keyed by field ("" when none is named). */
 export function fieldErrors(error: unknown): Map<string, ApiErrorDetail> | null {
   if (!(error instanceof ApiError) || error.code !== "validation_failed") return null;

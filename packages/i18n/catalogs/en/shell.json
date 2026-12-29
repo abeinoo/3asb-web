@@ -271,6 +271,7 @@
     "joinRequest.selectedBusiness": "Business",
     "joinRequest.changeBusiness": "Choose another business",
     "joinRequest.notAcceptingBody": "This business isn't accepting join requests in 3asb right now. Ask the business to turn them on, or choose another business.",
+    "joinRequest.stoppedAccepting": "This business stopped accepting join requests a moment ago, so your request wasn't sent. You can choose another business.",
     "joinRequest.continue": "Continue",
     "joinRequest.back": "Back",
     "joinRequest.stepOf": "Step {step} of {total}",

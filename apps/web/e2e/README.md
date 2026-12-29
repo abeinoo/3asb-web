@@ -133,8 +133,8 @@ manager, self-service join and invite-link requests): approved, it becomes an em
 both ID photos; rejected, no account ever exists. There is no code step while Work Pulse's contact verification for
 join requests is off (2026-12-26, until OTP delivery is operational): the spec checks the request and the approved
 account keep the phone and email unverified. Nothing is intercepted. It needs Work Pulse in its **test**
-environment with the E2E profile (the business must have a live activation channel to accept requests), on its
-**own disposable PostgreSQL server** with a `cluster_name` the seed checks.
+environment with the E2E profile (the seed turns the business's "Accept Employee Join Requests" setting on;
+no OTP flow is switched), on its **own disposable PostgreSQL server** with a `cluster_name` the seed checks.
 
 ```sh
 # A throw-away PostgreSQL on its own port (here 5499, never 5432), e.g.
@@ -152,8 +152,8 @@ E2E_WORK_PULSE_ORIGIN=http://127.0.0.1:3002 E2E_JOIN_DB_PORT=5499 E2E_JOIN_SEED=
 npx playwright test --project join
 ```
 
-- The seed creates two synthetic businesses (one accepting requests, through the audited flag service; one not)
-  and prints the reviewer's synthetic sign-in with a random password. Keep that output out of the repository.
+- The seed creates two synthetic businesses (one accepting requests, through the audited join-request setting
+  service; one not) and prints the reviewer's synthetic sign-in with a random password. Keep that output out of the repository.
 - The spec reads the disposable database with `psql` (port from `E2E_JOIN_DB_PORT`; 5432 is refused) to check
   that no account exists before approval or after rejection.
 - Each run uses new synthetic applicants (Work Pulse keeps one open request per phone, national ID and email), so

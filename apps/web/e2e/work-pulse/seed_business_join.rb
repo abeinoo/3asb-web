@@ -8,7 +8,7 @@
 #
 # It refuses unless: the test environment with the E2E profile; the database work_pulse_3asb_e2e; a
 # cluster_name equal to E2E_JOIN_CLUSTER (so the shared local server, which has none, is never used); no
-# users yet. It switches the registration flow on for ONE synthetic business in THAT database only.
+# users yet. It turns "Accept Employee Join Requests" on for ONE synthetic business in THAT database only.
 # Prints one JSON line: the reviewer's synthetic sign-in (random password) and the business names.
 require "json"
 require "securerandom"
@@ -41,12 +41,11 @@ business, owner = ActiveRecord::Base.transaction do
   [ open_business, open_owner ]
 end
 
-# Through the audited flag service, as an owner would.
-flags = OrganizationAccess::Identity::Flags
-%w[account_activation registration].each do |flow|
-  flags.set!(business: business, flow: flow, value: true, actor: owner)
-end
-abort("the business is not accepting requests") unless OrganizationAccess::Identity::RegistrationSubmission.available?(business.reload)
+# The business's own "Accept Employee Join Requests" setting (Work Pulse 2026-12-28), through its audited
+# service, as the owner would from Settings. No OTP flow switch is needed or changed.
+result = OrganizationAccess::JoinRequestIntakeSetting.call(business_id: business.id, actor: owner, accepting: true)
+abort("could not turn join requests on: #{result.error}") unless result.ok?
+abort("the business is not accepting requests") unless OrganizationAccess::JoinRequestIntake.accepting?(business.reload)
 
 Deployment::E2eOutbox.reset!
 puts JSON.generate(reviewer: { login: owner.email, password: password }, accepting: ACCEPTING, closed: CLOSED)

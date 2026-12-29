@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { Fragment, useState } from "react";
 import {
   fieldErrors,
+  isNotAcceptingRequests,
   submitJoinRequest,
   validateJoinProfile,
   type DirectoryBusiness,
@@ -71,9 +72,21 @@ export function BusinessJoinFlow({ onInviteLink }: { onInviteLink: () => void })
   const [photos, setPhotos] = useState<Photos>({ id_front: null, id_back: null });
   const [errors, setErrors] = useState<Map<string, ApiErrorDetail> | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
+  // Work Pulse refused because the business switched join requests off after the search.
+  const [stoppedAccepting, setStoppedAccepting] = useState(false);
 
   const phone = composePhoneLogin(draft.phoneRegion, draft.phone) ?? "";
   const profile: JoinProfile = profileFromDraft(draft, phone);
+
+  /** The business no longer accepts requests: back to it, now shown as not accepting. Nothing was sent. */
+  const refusedAsNotAccepting = (error: unknown): boolean => {
+    if (!isNotAcceptingRequests(error)) return false;
+    setBusiness((current) => (current ? { ...current, acceptingRequests: false } : current));
+    setStoppedAccepting(true);
+    setErrors(null);
+    setStep("business");
+    return true;
+  };
 
   const checking = useMutation({
     mutationFn: ({ id, data }: { id: string; data: JoinProfile }) => validateJoinProfile(id, data),
@@ -81,7 +94,10 @@ export function BusinessJoinFlow({ onInviteLink }: { onInviteLink: () => void })
       setErrors(null);
       setStep("documents");
     },
-    onError: (error) => setErrors(fieldErrors(error)),
+    onError: (error) => {
+      if (refusedAsNotAccepting(error)) return;
+      setErrors(fieldErrors(error));
+    },
   });
 
   const sending = useMutation({
@@ -99,6 +115,7 @@ export function BusinessJoinFlow({ onInviteLink }: { onInviteLink: () => void })
       setStep("submitted");
     },
     onError: (error) => {
+      if (refusedAsNotAccepting(error)) return;
       const fields = namedFieldErrors(error);
       if (!fields) return;
       // A refused field: back to the step that has it, the refused photo dropped.
@@ -111,6 +128,8 @@ export function BusinessJoinFlow({ onInviteLink }: { onInviteLink: () => void })
 
   const select = (chosen: DirectoryBusiness) => {
     setBusiness(chosen);
+    setStoppedAccepting(false);
+    checking.reset();
     sending.reset();
     setStep("business");
   };
@@ -137,8 +156,10 @@ export function BusinessJoinFlow({ onInviteLink }: { onInviteLink: () => void })
     sending.mutate({ id: business.id, data: profile, idFront, idBack });
   };
 
-  const checkFailure = checking.isError && !fieldErrors(checking.error) ? describe(checking.error) : null;
-  const sendFailure = sending.isError && !namedFieldErrors(sending.error) ? describe(sending.error) : null;
+  const checkFailure =
+    checking.isError && !fieldErrors(checking.error) && !isNotAcceptingRequests(checking.error) ? describe(checking.error) : null;
+  const sendFailure =
+    sending.isError && !namedFieldErrors(sending.error) && !isNotAcceptingRequests(sending.error) ? describe(sending.error) : null;
 
   let body;
   switch (step) {
@@ -167,6 +188,10 @@ export function BusinessJoinFlow({ onInviteLink }: { onInviteLink: () => void })
                 {t("joinRequest.continue")}
               </Button>
             </Fragment>
+          ) : stoppedAccepting ? (
+            <Notice tone="error">
+              <p>{t("joinRequest.stoppedAccepting")}</p>
+            </Notice>
           ) : (
             <Notice tone="info">
               <p>{t("joinRequest.notAcceptingBody")}</p>
