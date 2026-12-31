@@ -295,6 +295,15 @@ export function SignInScreen() {
           onUseEmailCode={emailCodeOffOnThisServer ? null : () => void go("email")}
         />
       )}
+      {/* Public legal pages (FD-52), on every sign-in step: readable before signing in. */}
+      <nav aria-label={t("signIn.legalLinks")} className={styles.legalLinks}>
+        <Link to="/privacy-policy" className={styles.textLink}>
+          {t("signIn.privacyPolicy")}
+        </Link>
+        <Link to="/data-deletion" className={styles.textLink}>
+          {t("signIn.dataDeletion")}
+        </Link>
+      </nav>
     </AuthLayout>
   );
 }

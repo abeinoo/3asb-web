@@ -1,0 +1,212 @@
+/*
+ * Public legal pages (FD-52). Reading layout: one column on small screens; from
+ * 64rem the contents list sits on the reading-start side and stays in view.
+ * Colours, type and spacing come only from the brand and layout tokens; logical
+ * properties only, so RTL and LTR mirror on their own.
+ */
+.frame {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100dvh;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--layout-space-4);
+  padding: var(--layout-space-4) var(--layout-space-5);
+  border-block-end: var(--layout-border-width) solid var(--3asb-role-divider);
+}
+
+.home {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--layout-control-height);
+}
+
+.main {
+  flex: 1;
+  padding: var(--layout-space-6) var(--layout-space-5) var(--layout-space-7);
+}
+
+.layout {
+  display: grid;
+  gap: var(--layout-space-6);
+  max-inline-size: var(--layout-content-max);
+  margin-inline: auto;
+  grid-template-areas:
+    "intro"
+    "contents"
+    "document";
+}
+
+.intro {
+  grid-area: intro;
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-3);
+  max-inline-size: 65ch;
+}
+
+.intro h1 {
+  font-size: var(--3asb-type-h1-font-size);
+  font-weight: var(--3asb-type-h1-font-weight);
+  line-height: var(--3asb-type-h1-line-height);
+  letter-spacing: var(--3asb-type-h1-letter-spacing);
+}
+
+.updated {
+  color: var(--3asb-role-text-secondary);
+  font-size: var(--3asb-type-body-sm-font-size);
+  line-height: var(--3asb-type-body-sm-line-height);
+}
+
+.summary {
+  font-size: var(--3asb-type-body-lg-font-size);
+  line-height: var(--3asb-type-body-lg-line-height);
+}
+
+/* The draft notice: the signature colour as a rule only, never as text on light (colors.md). */
+.draft {
+  padding: var(--layout-space-3) var(--layout-space-4);
+  border-inline-start: 4px solid var(--3asb-role-signature);
+  border-radius: var(--layout-radius-control);
+  background: color-mix(in srgb, var(--3asb-role-signature) 14%, transparent);
+  font-size: var(--3asb-type-body-sm-font-size);
+  line-height: var(--3asb-type-body-sm-line-height);
+}
+
+.contents {
+  grid-area: contents;
+  padding: var(--layout-space-4);
+  border: var(--layout-border-width) solid var(--3asb-role-divider);
+  border-radius: var(--layout-radius-card);
+}
+
+.contentsTitle {
+  margin-block-end: var(--layout-space-2);
+  font-size: var(--3asb-type-label-font-size);
+  font-weight: var(--3asb-type-label-font-weight);
+  line-height: var(--3asb-type-label-line-height);
+  color: var(--3asb-role-text-secondary);
+}
+
+.contents ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contents a {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--layout-control-height);
+  padding-inline: var(--layout-space-2);
+  border-radius: var(--layout-radius-control);
+  font-size: var(--3asb-type-body-sm-font-size);
+  line-height: var(--3asb-type-body-sm-line-height);
+  text-decoration: none;
+}
+
+.contents a:hover {
+  text-decoration: underline;
+}
+
+.document {
+  grid-area: document;
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-6);
+  min-inline-size: 0;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-3);
+  max-inline-size: 65ch;
+}
+
+.heading {
+  /* Clear of the top edge after "On this page" scrolls to it. */
+  scroll-margin-block-start: var(--layout-space-5);
+}
+
+.heading:focus {
+  outline: none;
+}
+
+.subheading {
+  margin: var(--layout-space-2) 0 0;
+  font-size: var(--3asb-type-label-font-size);
+  font-weight: var(--3asb-type-label-font-weight);
+  line-height: var(--3asb-type-label-line-height);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-space-2);
+  margin: 0;
+  padding-inline-start: var(--layout-space-5);
+  max-inline-size: 65ch;
+}
+
+.link {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+}
+
+/* Owner-provided information still missing: visible, readable, never mistaken for final text. */
+.placeholder {
+  padding-inline: var(--layout-space-1);
+  border: var(--layout-border-width) dashed var(--3asb-role-text-secondary);
+  border-radius: var(--layout-radius-control);
+  background: color-mix(in srgb, var(--3asb-role-signature) 22%, transparent);
+  /* Full text colour even inside secondary text: the tint lowers the contrast (axe, dark mode). */
+  color: var(--3asb-role-text);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.footer {
+  padding: var(--layout-space-5);
+  border-block-start: var(--layout-border-width) solid var(--3asb-role-divider);
+}
+
+.footerLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--layout-space-2) var(--layout-space-5);
+  max-inline-size: var(--layout-content-max);
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+.footerLinks a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--layout-control-height);
+  font-size: var(--3asb-type-body-sm-font-size);
+}
+
+@media (min-width: 64rem) {
+  .layout {
+    grid-template-columns: 16rem minmax(0, 1fr);
+    grid-template-areas:
+      "intro intro"
+      "contents document";
+    column-gap: var(--layout-space-7);
+  }
+
+  .contents {
+    position: sticky;
+    inset-block-start: var(--layout-space-5);
+    align-self: start;
+    max-block-size: calc(100dvh - 2 * var(--layout-space-5));
+    overflow-y: auto;
+  }
+}
