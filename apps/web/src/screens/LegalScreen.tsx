@@ -27,6 +27,11 @@ function Inline({ source }: { source: string }) {
       <Link key={index} to={part.href} className={styles.link}>
         {part.text}
       </Link>
+    ) : part.href.startsWith("mailto:") ? (
+      // An email address stays left-to-right inside Arabic text.
+      <a key={index} href={part.href} className={styles.link} dir="ltr">
+        {part.text}
+      </a>
     ) : (
       <a key={index} href={part.href} className={styles.link} rel="noopener noreferrer">
         {part.text}

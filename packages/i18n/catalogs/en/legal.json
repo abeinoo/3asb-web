@@ -237,7 +237,7 @@
             "ul": [
               "Company: [[To be provided: legal name and registration details]]",
               "Address: [[To be provided: registered address]]",
-              "Email: [[To be provided: privacy contact email]]"
+              "Email: [privacy@3asb.com](mailto:privacy@3asb.com)"
             ]
           },
           { "p": "If you are an employee, you can also contact your employer's 3asb administrator." }
@@ -280,7 +280,7 @@
         "blocks": [
           {
             "ul": [
-              "Email [[To be provided: privacy contact email]] from the email address on your account, or include the mobile number on your account.",
+              "Email [privacy@3asb.com](mailto:privacy@3asb.com) from the email address on your account, or include the mobile number on your account.",
               "Tell us your name, the business you work for, and what you want deleted.",
               "We may ask you to confirm your identity before we act."
             ]

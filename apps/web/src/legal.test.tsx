@@ -63,8 +63,21 @@ describe("Privacy Policy (/privacy-policy)", () => {
     expect(screen.getByRole("note").textContent).toMatch(/^Draft\./);
     const placeholders = [...document.querySelectorAll("mark[data-placeholder]")].map((mark) => mark.textContent);
     expect(placeholders).toContain("[To be provided: effective date]");
-    expect(placeholders).toContain("[To be provided: privacy contact email]");
+    expect(placeholders).not.toContain("[To be provided: privacy contact email]");
     expect(placeholders.every((text) => /^\[To be provided: .+\]$/.test(text ?? ""))).toBe(true);
+  });
+
+  it.each([
+    ["en", "/privacy-policy", "Privacy Policy"],
+    ["en", "/data-deletion", "Data deletion instructions"],
+    ["ar", "/privacy-policy", "سياسة الخصوصية"],
+    ["ar", "/data-deletion", "تعليمات حذف البيانات"],
+  ] as const)("%s %s: the privacy contact is a clickable mailto link", async (locale, path, title) => {
+    renderApp({ path, locale });
+    await screen.findByRole("heading", { level: 1, name: title });
+    const email = within(article()).getByRole("link", { name: "privacy@3asb.com" });
+    expect(email.getAttribute("href")).toBe("mailto:privacy@3asb.com");
+    expect(email.getAttribute("dir")).toBe("ltr");
   });
 
   it("links out safely and to the data deletion instructions inside the app", async () => {

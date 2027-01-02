@@ -15,6 +15,9 @@ import {
 
 const ARABIC_LETTER = /[؀-ۿ]/;
 const DOCUMENTS: LegalDocumentId[] = ["privacy", "deletion"];
+/** The verified privacy inbox (owner-confirmed 2026-12-31). */
+const PRIVACY_EMAIL = "privacy@3asb.com";
+const PRIVACY_MAILTO = `mailto:${PRIVACY_EMAIL}`;
 /** The product name is written in both scripts in both languages. */
 const withoutProductName = (text: string) => text.replaceAll("عصب", "").replaceAll("3asb", "");
 
@@ -78,11 +81,12 @@ describe("legal catalogs", () => {
     }
   });
 
-  it.each(DOCUMENTS)("%s: links go to https or to the other legal pages only", (id) => {
-    const internal: string[] = Object.values(LEGAL_PATHS);
+  it.each(DOCUMENTS)("%s: links go to https, the other legal pages or the privacy inbox only", (id) => {
+    const allowed: string[] = [...Object.values(LEGAL_PATHS), PRIVACY_MAILTO];
     for (const locale of SUPPORTED_LOCALES) {
       for (const link of links(legalCatalogs[locale][id])) {
-        expect(link.href.startsWith("https://") || internal.includes(link.href), link.href).toBe(true);
+        expect(link.href.startsWith("https://") || allowed.includes(link.href), link.href).toBe(true);
+        if (link.href.startsWith("mailto:")) expect(link.text).toBe(PRIVACY_EMAIL);
       }
     }
   });
@@ -106,6 +110,16 @@ describe("legal catalogs", () => {
     ]);
   });
 
+  it.each(DOCUMENTS)("%s: gives the privacy contact as a mailto link in both languages", (id) => {
+    for (const locale of SUPPORTED_LOCALES) {
+      const mailto = links(legalCatalogs[locale][id]).filter((link) => link.href === PRIVACY_MAILTO);
+      expect(mailto.length, locale).toBeGreaterThan(0);
+      for (const placeholder of legalPlaceholders(legalCatalogs[locale][id])) {
+        expect(placeholder).not.toMatch(/contact email|بريد التواصل/);
+      }
+    }
+  });
+
   it("marks every owner-provided fact as a placeholder in both languages", () => {
     // The facts that must never be invented: identity of the operator, contact,
     // dates and the legal points that depend on the applicable law.
@@ -115,7 +129,6 @@ describe("legal catalogs", () => {
       "legal name of the operating company",
       "legal name and registration details",
       "registered address",
-      "privacy contact email",
       "hosting provider",
       "minimum age",
       "response time",

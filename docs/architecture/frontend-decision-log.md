@@ -1572,11 +1572,15 @@ and Meta also needs data deletion instructions. 3asb had neither.
 - The text lives in `packages/i18n/catalogs/{en,ar}/legal.json`, typed and exported from the `@3asb/i18n/legal`
   subpath. It is a structured document (sections of paragraphs, lists and sub-headings), not ICU messages, so it
   stays out of the shell catalog and out of the main bundle: the pages and their text are one lazy chunk.
-- Inline markup: `[label](href)` for links (https, or another legal page), and `[[To be provided: …]]` /
-  `[[يُستكمل: …]]` for facts only the owner can give (operator's legal name and registration, address, contact
-  email, effective date, hosting provider, data locations, legal bases, minimum age, response time, business closure
-  process and post-closure retention). They render as visible marked placeholders, and while any remains the page
+- Inline markup: `[label](href)` for links (https, another legal page, or `mailto:privacy@3asb.com`), and
+  `[[To be provided: …]]` / `[[يُستكمل: …]]` for facts only the owner can give (operator's legal name and
+  registration, address, effective date, hosting provider, data locations, legal bases, minimum age, response time,
+  business closure process and post-closure retention). They render as visible marked placeholders, and while any remains the page
   shows a draft notice. Nothing in that list is invented.
+- Privacy contact: `privacy@3asb.com` (owner-confirmed 2026-12-31: the inbox exists on the Resend-verified domain
+  `3asb.com` and receives mail). It is a `mailto:` link in both languages, `dir="ltr"` so the address reads correctly
+  in Arabic, in "14. Contact us" and in the deletion page's "3. Ask us directly". 3asb's own email is still sent from
+  `no-reply@3asb.com` (Work Pulse); this page sends nothing.
 - Every statement about data was checked against the Work Pulse implementation on `main` (2026-12-31): schema,
   attachments, encrypted columns, retention jobs, OTP limits, Google claims, attendance location and biometric
   punches (employee number and time only), user deletion (refused when work history exists; deactivation instead).
