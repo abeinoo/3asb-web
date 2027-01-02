@@ -1,0 +1,315 @@
+{
+  "$meta": {
+    "status": "draft",
+    "legalReview": "needs-legal-review",
+    "note": "Draft Privacy Policy and data deletion instructions, written by Claude from the Work Pulse implementation on main (2026-12-31). Not legal advice. Every [[To be provided: …]] item needs the owner, and the whole text needs review by legal counsel before publication."
+  },
+  "ui": {
+    "onThisPage": "On this page",
+    "lastUpdated": "Last updated:",
+    "draftNotice": "Draft. Items marked “To be provided” must be completed and the text reviewed before this page is published.",
+    "related": "Legal",
+    "signIn": "Sign in"
+  },
+  "privacy": {
+    "title": "Privacy Policy",
+    "updated": "[[To be provided: effective date]]",
+    "summary": [
+      "This policy explains what information 3asb (عصب) collects, why we use it, who can see it, how long we keep it and the choices you have.",
+      "It covers the 3asb web app at 3asb.com, any mobile app that connects to the same service, and the administration pages and emails of Work Pulse (workpulse.info), the platform that runs 3asb."
+    ],
+    "sections": [
+      {
+        "id": "introduction",
+        "heading": "1. Introduction and scope",
+        "blocks": [
+          { "p": "3asb helps businesses run their teams and daily operations: employees, shifts and attendance, requests, payroll, cash and stock. 3asb is operated by [[To be provided: legal name of the operating company]] (“we”, “us”)." },
+          { "p": "Most of the information in 3asb is entered by a business about its own staff and operations. The business that uses 3asb (your employer, if you are an employee) decides what it records and who in the business can see it. We process that information to provide 3asb to the business. [[To be provided: the roles of 3asb and of businesses (for example controller and processor) under the applicable data protection law, confirmed by legal counsel]]" },
+          { "p": "This policy does not cover the services of other companies that you use with 3asb, such as Google or WhatsApp. Their own privacy policies apply to them." }
+        ]
+      },
+      {
+        "id": "account",
+        "heading": "2. Account and contact information",
+        "blocks": [
+          { "p": "To create your account, sign you in and keep it secure, we keep:" },
+          {
+            "ul": [
+              "your name, mobile number and email address, and whether each one has been verified;",
+              "your preferred language;",
+              "how and when you signed in, for example with a one-time code, with Google or with a password;",
+              "a password, only if your account still uses one. It is stored only as a one-way hash, never in readable form;",
+              "for apps and devices you sign in on: the device name and platform the app reports, the app version, the internet (IP) address it last used and when, and when the session ends."
+            ]
+          },
+          { "p": "Sign-in codes sent by email are delivered through our email provider, Resend. Each code is stored only as a one-way hash, the address it was sent to is stored encrypted, and the code expires after 5 to 10 minutes, depending on its purpose." },
+          { "p": "If a business invites you with a registration link, the name and the mobile number or email address you submit are kept with your request so that the business can review it." }
+        ]
+      },
+      {
+        "id": "employees",
+        "heading": "3. Business and employee information",
+        "blocks": [
+          { "p": "A business that uses 3asb records information about itself and its staff. Depending on what the business chooses to enter, this can include:" },
+          {
+            "ul": [
+              "business details: name, logo, stamp image, and branches with their address, phone number and map location;",
+              "employment details: employee code, job title, department, branch and shift assignments, hire date, employment type and end date;",
+              "personal details: date of birth, home address, national ID number and its expiry date, and the name, phone number and relationship of an emergency contact;",
+              "pay and benefits: salary, overtime rules, payroll entries, advances, deductions, penalties and bonuses, and insurance details such as an insurance number and contributions;",
+              "requests and reviews: leave and attendance correction requests with their reasons, performance reviews and observations, and notes written by managers or administrators;",
+              "operational records, such as cash handovers, deposits, expenses and stock, with the person who recorded each action."
+            ]
+          },
+          { "p": "Employees can see their own information in 3asb. Other people in the business see it only if the business has given them permission, and only for the branches they are allowed to see." }
+        ]
+      },
+      {
+        "id": "attendance",
+        "heading": "4. Attendance and work records",
+        "blocks": [
+          { "p": "3asb records when you start and finish work, so that your business can calculate hours, lateness and overtime:" },
+          {
+            "ul": [
+              "check-in and check-out times, the branch, and how each was recorded: in the app, on an attendance device at the branch, or by a manager;",
+              "your location when you check in or out in the app, if your business has turned on location checks for that branch. It is used to confirm that you are at the branch and is stored with the attendance record. Your device asks for your permission before the app can read your location;",
+              "for attendance devices: which device was used, the employee number it sent, the time and the device's internet address. Fingerprints are matched on the device itself: 3asb does not receive or store fingerprints or any other biometric data;",
+              "shifts, schedules and holidays, and the late, early-leave and overtime minutes calculated from them;",
+              "corrections: who changed or removed a record, when, and the reason given."
+            ]
+          },
+          { "p": "Some figures, such as late minutes and payroll deductions, are calculated automatically from the rules your business has set. The business reviews payroll before it is finalised." }
+        ]
+      },
+      {
+        "id": "documents",
+        "heading": "5. Identity documents and uploaded images",
+        "blocks": [
+          { "p": "A business can add to an employee's record a profile photo and images of the front and back of a national ID or identity card. A manager can also attach these images when submitting a new employee's details for approval." },
+          { "p": "Businesses also upload files for their operations, such as invoices, receipts, expense documents and photos attached to bank disputes." },
+          { "p": "Uploaded files are stored with our file storage provider, Cloudflare (R2). In 3asb, only people the business has given permission can open them. Businesses should upload only the documents they need." }
+        ]
+      },
+      {
+        "id": "whatsapp",
+        "heading": "6. WhatsApp codes and Meta",
+        "blocks": [
+          { "p": "When you sign in or confirm your mobile number, 3asb can send you a one-time code on WhatsApp. These messages are sent through the WhatsApp Business Platform of Meta Platforms, using a message template that WhatsApp has approved for authentication codes. 3asb uses WhatsApp only for these codes." },
+          {
+            "ul": [
+              "To send a code, we give Meta your mobile number, the code and the language of the message.",
+              "Meta tells us whether the message was sent, delivered, read or could not be delivered. We use this only to know whether the code reached you.",
+              "Messages you send to our WhatsApp number are not stored in 3asb."
+            ]
+          },
+          { "p": "A WhatsApp code is valid for 10 minutes and can be tried up to 5 times, and you can ask for a new code up to 3 times. We store the code only as a one-way hash and your number encrypted, with a masked version to show you where the code was sent. Code records and WhatsApp delivery records are deleted automatically after 12 months." },
+          { "p": "Meta handles your number and the message under its own terms and the [WhatsApp Privacy Policy](https://www.whatsapp.com/legal/privacy-policy)." }
+        ]
+      },
+      {
+        "id": "google",
+        "heading": "7. Google Sign-In",
+        "blocks": [
+          { "p": "You can sign in with a Google account that uses the same verified email address as your 3asb account." },
+          {
+            "ul": [
+              "We ask Google only for basic sign-in information (the openid, email and profile permissions).",
+              "We keep your Google account identifier, your email address, whether Google has verified it, and when you linked the account and last signed in with it. Google also makes your name and profile picture available; 3asb does not store them.",
+              "We never receive your Google password.",
+              "Google Sign-In does not create a new account. It links only to an existing 3asb account with the same verified email address."
+            ]
+          },
+          { "p": "To disconnect 3asb from Google, remove 3asb in your [Google Account permissions](https://myaccount.google.com/permissions), or ask us to unlink it (see section 14). 3asb's use of information received from Google APIs adheres to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including its Limited Use requirements." }
+        ]
+      },
+      {
+        "id": "use",
+        "heading": "8. How we use information",
+        "blocks": [
+          { "p": "We use the information described above to:" },
+          {
+            "ul": [
+              "provide 3asb to businesses and their staff: accounts, attendance, payroll, requests and operations;",
+              "sign you in, send one-time codes and keep accounts secure, including limiting repeated attempts and detecting misuse;",
+              "keep a record of who did what and when, so that a business can check changes to attendance, pay and money;",
+              "show you notifications in 3asb about things that need your attention;",
+              "answer your questions and support requests;",
+              "meet our legal obligations."
+            ]
+          },
+          { "p": "We do not sell personal information, use it for advertising or share it with advertisers. 3asb does not use advertising or analytics trackers." },
+          { "p": "[[To be provided: the legal bases for processing (for example contract, legal obligation, legitimate interests or consent) under the applicable law]]" },
+          { "h3": "Cookies and storage on your device" },
+          { "p": "3asb uses only what it needs to work:" },
+          {
+            "ul": [
+              "cookies that keep you signed in and protect forms from cross-site request forgery;",
+              "your browser's local storage, to remember your language and how you signed in on this device;",
+              "your browser's session storage, for a few minutes during Google Sign-In only."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "sharing",
+        "heading": "9. Sharing with businesses and service providers",
+        "blocks": [
+          { "p": "We share information only as described here:" },
+          {
+            "ul": [
+              "With your business: information you or your colleagues enter is available to the business and to the people in it whom the business has given permission.",
+              "With service providers that help us run 3asb, only for that purpose: Meta (WhatsApp codes), Google (Google Sign-In), Resend (email delivery), Cloudflare (file storage) and [[To be provided: hosting provider]] (servers and database).",
+              "When the law requires it, or when it is necessary to protect the rights, property or safety of our users, businesses or others."
+            ]
+          },
+          { "p": "Our service providers may process information outside your country. [[To be provided: where data is stored and processed, and the safeguards for international transfers]]" }
+        ]
+      },
+      {
+        "id": "security-retention",
+        "heading": "10. Storage, security, retention and deletion",
+        "blocks": [
+          { "h3": "Security" },
+          { "p": "We protect information with measures that include:" },
+          {
+            "ul": [
+              "encrypted connections (HTTPS) to 3asb;",
+              "passwords and one-time codes stored only as one-way hashes, and sign-in tokens stored only in a form that cannot be used to sign in;",
+              "encryption of the mobile numbers and email addresses that one-time codes are sent to;",
+              "access limited by the roles and branches each business sets;",
+              "a record of changes to important data, showing who made each change and when."
+            ]
+          },
+          { "p": "No system is completely secure. If a security incident affects your information, we will act as the applicable law requires." },
+          { "h3": "How long we keep information" },
+          {
+            "ul": [
+              "One-time code records and WhatsApp delivery records: deleted automatically after 12 months.",
+              "Registration requests: a request that is not reviewed within 30 days expires. The name and contact details in a decided or expired request are removed 12 months later.",
+              "Signed-in app sessions: the internet address is erased 90 days after it was recorded, and the session record is deleted 1 year after the session ends.",
+              "Business records (employees, attendance, payroll, documents and operations): kept while the business uses 3asb, or as the business decides, because businesses often have to keep them for payroll, tax and labour law. [[To be provided: how long business records and backups are kept after a business stops using 3asb]]"
+            ]
+          },
+          { "h3": "Deletion" },
+          { "p": "A business can remove an employee's account. If the employee already has attendance, payroll or other work records, 3asb keeps those records and the business deactivates the account instead, so that its history stays complete. A deactivated account can no longer sign in." },
+          { "p": "To ask for deletion, see the [data deletion instructions](/data-deletion)." }
+        ]
+      },
+      {
+        "id": "rights",
+        "heading": "11. Your rights and privacy requests",
+        "blocks": [
+          { "p": "Depending on the law that applies to you, you may have the right to:" },
+          {
+            "ul": [
+              "access the personal information we hold about you;",
+              "correct information that is wrong or incomplete;",
+              "ask for information to be deleted, or object to or restrict how it is used;",
+              "receive a copy of your information in a portable format;",
+              "withdraw your consent where we rely on it;",
+              "complain to a data protection authority."
+            ]
+          },
+          { "p": "Most information about employees is controlled by the business they work for, so please send requests about your employment records to your employer first. You can also contact us (see section 14). We may need to confirm your identity, and to involve the business when a request concerns its records." },
+          { "p": "We will respond within [[To be provided: response time required by the applicable law]]." }
+        ]
+      },
+      {
+        "id": "children",
+        "heading": "12. Children's privacy",
+        "blocks": [
+          { "p": "3asb is a workplace tool for businesses and their staff. It is not intended for children, and we do not knowingly collect information about anyone under [[To be provided: minimum age under the applicable law]]. Businesses must not enter children's information except as the law allows. If you believe that a child's information is in 3asb, contact us and we will work with the business to remove it." }
+        ]
+      },
+      {
+        "id": "changes",
+        "heading": "13. Changes to this policy",
+        "blocks": [
+          { "p": "We may update this policy when 3asb or the law changes. The date at the top of this page shows the current version. If a change significantly affects how we use your information, we will let you know in 3asb or by another appropriate means before it takes effect." }
+        ]
+      },
+      {
+        "id": "contact",
+        "heading": "14. Contact us",
+        "blocks": [
+          { "p": "For questions or requests about privacy, contact:" },
+          {
+            "ul": [
+              "Company: [[To be provided: legal name and registration details]]",
+              "Address: [[To be provided: registered address]]",
+              "Email: [privacy@3asb.com](mailto:privacy@3asb.com)"
+            ]
+          },
+          { "p": "If you are an employee, you can also contact your employer's 3asb administrator." }
+        ]
+      }
+    ]
+  },
+  "deletion": {
+    "title": "Data deletion instructions",
+    "updated": "[[To be provided: effective date]]",
+    "summary": [
+      "How to ask for your information in 3asb (عصب) to be deleted, and what happens next. For full details, see the [Privacy Policy](/privacy-policy)."
+    ],
+    "sections": [
+      {
+        "id": "employees",
+        "heading": "1. If you are an employee",
+        "blocks": [
+          { "p": "Your 3asb account is created and managed by the business you work for." },
+          {
+            "ul": [
+              "Ask your business's 3asb administrator to remove your account.",
+              "If you already have attendance, payroll or other work records, the business keeps them and deactivates your account instead. A deactivated account can no longer sign in.",
+              "If your business cannot help, or you no longer work there, contact us directly (see section 3)."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "businesses",
+        "heading": "2. If you own or manage a business",
+        "blocks": [
+          { "p": "Administrators with the right permission can remove employees who have no work records, and deactivate the others." },
+          { "p": "To close your business's account and delete its information, contact us. [[To be provided: the process and timeline for closing a business account and deleting its data, and whether an export is offered first]]" }
+        ]
+      },
+      {
+        "id": "request",
+        "heading": "3. Ask us directly",
+        "blocks": [
+          {
+            "ul": [
+              "Email [privacy@3asb.com](mailto:privacy@3asb.com) from the email address on your account, or include the mobile number on your account.",
+              "Tell us your name, the business you work for, and what you want deleted.",
+              "We may ask you to confirm your identity before we act."
+            ]
+          },
+          { "p": "We will reply within [[To be provided: response time required by the applicable law]]." }
+        ]
+      },
+      {
+        "id": "scope",
+        "heading": "4. What is deleted and what is kept",
+        "blocks": [
+          {
+            "ul": [
+              "Deleted: your account and the information used to sign in to it.",
+              "Kept for the business: records it must keep, such as attendance, payroll and financial records, for as long as the business needs them or the law requires.",
+              "Deleted automatically: one-time code records and WhatsApp delivery records, after 12 months.",
+              "Kept in the record of changes: entries that show who did what and when, which keep the business's records accurate."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "providers",
+        "heading": "5. Google and WhatsApp",
+        "blocks": [
+          { "p": "To stop 3asb from using your Google account for sign-in, remove 3asb in your [Google Account permissions](https://myaccount.google.com/permissions)." },
+          { "p": "Meta keeps information about WhatsApp messages under its own policy. See the [WhatsApp Privacy Policy](https://www.whatsapp.com/legal/privacy-policy)." }
+        ]
+      }
+    ]
+  }
+}

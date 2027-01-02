@@ -104,6 +104,23 @@ const joinRoute = createRoute({
 });
 
 /**
+ * Public legal pages (FD-52): open to everyone, signed in or not, with no
+ * redirect and no session check, so Meta, Google and anyone without an account
+ * can read them. Loaded on demand with their own text.
+ */
+const privacyPolicyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/privacy-policy",
+  component: lazyRouteComponent(() => import("./screens/LegalScreen"), "PrivacyPolicyScreen"),
+});
+
+const dataDeletionRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/data-deletion",
+  component: lazyRouteComponent(() => import("./screens/LegalScreen"), "DataDeletionScreen"),
+});
+
+/**
  * UI prototypes for review, in development builds only. import.meta.env.DEV is
  * false in a production build, so this route and its chunk are left out of it.
  * They are not connected to Work Pulse (see OtpPrototypeScreen).
@@ -159,6 +176,8 @@ const routeTree = rootRoute.addChildren([
   welcomeRoute,
   activateRoute,
   joinRoute,
+  privacyPolicyRoute,
+  dataDeletionRoute,
   ...prototypeRoutes,
   appRoute.addChildren([homeRoute, sectionRoute]),
 ]);

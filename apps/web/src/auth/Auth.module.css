@@ -860,6 +860,21 @@
   color: var(--3asb-candidate-nuqta-teal);
 }
 
+/* Sign-in's links to the public legal pages (FD-52): small, below the step, wrapping on narrow screens. */
+.legalLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--layout-space-1) var(--layout-space-5);
+  margin-block-start: var(--layout-space-6);
+  padding-block-start: var(--layout-space-3);
+  border-block-start: var(--layout-border-width) solid var(--3asb-role-divider);
+}
+
+.legalLinks .textLink {
+  font-size: var(--3asb-type-body-sm-font-size);
+  font-weight: var(--3asb-type-body-sm-font-weight);
+}
+
 .textButton[data-focus-visible] {
   outline: var(--layout-focus-width) solid var(--3asb-role-text);
   outline-offset: 2px;

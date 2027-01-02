@@ -402,7 +402,7 @@ describe("email sign-in: account outcomes after a valid code", () => {
     await user.type(codeField(), TEST_OTP_CODE);
     await screen.findByRole("heading", { level: 1, name: "This account isn't active" });
     expect(screen.getByText(/Ask your business owner or an administrator to reactivate it/)).toBeTruthy();
-    expect(screen.queryByRole("link")).toBeTruthy(); // the layout's own links only
+    expect(screen.queryAllByRole("link").length).toBeGreaterThan(0); // the layout's and legal links only
     expect(screen.queryByRole("link", { name: /Join|Activate/ })).toBeNull();
     expect(backend.signedIn).toBe(false);
   });

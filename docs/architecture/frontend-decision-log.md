@@ -1556,3 +1556,42 @@ again." for it. The body has no reason (`details: []`); the reason is only in Wo
 **Tests:** `src/phoneSignIn.test.tsx`, "phone sign-in: a refused code request (403)" (English, Arabic, the other
 start failures unchanged, password-login `403` unchanged, code-step `403` unchanged). The 403 answer of FD-48's test
 now has Work Pulse's real body (no detail code).
+
+## FD-52: Public Privacy Policy and data deletion instructions
+
+**Date:** 2026-12-31. **Status:** implemented, awaiting owner review. The text is a DRAFT: not legal advice, it needs
+the owner's facts and review by legal counsel, and the Arabic needs native review.
+
+**Context.** Meta (WhatsApp Business Platform) and Google (OAuth consent screen) need a public privacy policy URL,
+and Meta also needs data deletion instructions. 3asb had neither.
+
+**Decision.**
+- Two public routes, `/privacy-policy` and `/data-deletion` (`https://3asb.com/privacy-policy`,
+  `https://3asb.com/data-deletion`). They have no session check and no redirect, so they open signed in or not, and
+  they call no Work Pulse endpoint. They are served by the existing SPA fallback (FD-32).
+- The text lives in `packages/i18n/catalogs/{en,ar}/legal.json`, typed and exported from the `@3asb/i18n/legal`
+  subpath. It is a structured document (sections of paragraphs, lists and sub-headings), not ICU messages, so it
+  stays out of the shell catalog and out of the main bundle: the pages and their text are one lazy chunk.
+- Inline markup: `[label](href)` for links (https, another legal page, or `mailto:privacy@3asb.com`), and
+  `[[To be provided: …]]` / `[[يُستكمل: …]]` for facts only the owner can give (operator's legal name and
+  registration, address, effective date, hosting provider, data locations, legal bases, minimum age, response time,
+  business closure process and post-closure retention). They render as visible marked placeholders, and while any remains the page
+  shows a draft notice. Nothing in that list is invented.
+- Privacy contact: `privacy@3asb.com` (owner-confirmed 2026-12-31: the inbox exists on the Resend-verified domain
+  `3asb.com` and receives mail). It is a `mailto:` link in both languages, `dir="ltr"` so the address reads correctly
+  in Arabic, in "14. Contact us" and in the deletion page's "3. Ask us directly". 3asb's own email is still sent from
+  `no-reply@3asb.com` (Work Pulse); this page sends nothing.
+- Every statement about data was checked against the Work Pulse implementation on `main` (2026-12-31): schema,
+  attachments, encrypted columns, retention jobs, OTP limits, Google claims, attendance location and biometric
+  punches (employee number and time only), user deletion (refused when work history exists; deactivation instead).
+  SMS codes are not mentioned, because no SMS provider exists.
+- Layout: logo and language switch on top, title, date and summary, a contents list (sticky on the reading-start
+  side from 64rem), the sections, and links to the other legal page and sign-in. Tokens and logical properties only.
+- Sign-in shows "Privacy Policy" and "Data deletion" links (`signIn.privacyPolicy`, `signIn.dataDeletion`, in a
+  `signIn.legalLinks` navigation) under every sign-in step, in the screen's own text-link style.
+
+**Tests:** `packages/i18n/src/legal.test.ts` (Arabic/English parity of sections, blocks, links and placeholder
+count; markup parsing; the fourteen required sections; owner facts kept as placeholders) and
+`apps/web/src/legal.test.tsx` (public access without any API call, signed-in user not redirected, contents
+navigation and focus, language and direction switching, Arabic placeholders, deletion page, the sign-in links in
+English and Arabic and on another sign-in step). `src/emailSignIn.test.tsx` now allows more than one layout link.
