@@ -94,13 +94,14 @@ function withStep(search: SignInSearch, step: SignInStep | undefined): SignInSea
  *    (?step=phone-code, POST /auth/phone_otp…/session), code only, no password
  *    (FD-44, FD-45, FD-47). The request step answers the same for every number, and so
  *    does this screen. Only after a valid code: the existing account's session, or the
- *    outcome step (no account → join or create a workspace). Where Work Pulse does not offer it (404, the default), the number
+ *    outcome (no account → /welcome, FD-50). The single entry point for everyone (FD-51): no separate
+ *    "Get started" link; who has no account learns it only after a valid code. Where Work Pulse does not offer it (404, the default), the number
  *    leads to the password instead, the flow 3asb had before (FD-37).
  * 2. Continue with email (?step=email → code): a one-time code
  *    (POST /auth/email_otp…/session). The request step answers the same for every
  *    address, and so does this screen: "If {email} can be used to sign in, we've
  *    sent a code". Only after a valid code can Work Pulse say there is no account
- *    (the outcome step).
+ *    (→ /welcome, FD-51; the other outcomes on the outcome step).
  * 3. Continue with Google (shown when this build has a client ID): Work Pulse
  *    signs in, or links a first sign-in by its own rules; no code follows.
  * 4. Password with an email address (?step=password): no link to it from the email
@@ -264,7 +265,12 @@ export function SignInScreen() {
           challenge={phoneAttempt.challenge}
           headingRef={heading}
           onSignedIn={signedIn}
-          onOutcome={(outcome) => showOutcome(outcome, { kind: "phone", phone: phoneAttempt.phone })}
+          onOutcome={(outcome) =>
+            // A proven number with no account goes to Get Started (FD-50); the other outcomes stay here.
+            outcome.kind === "no_account"
+              ? void navigate({ to: "/welcome", replace: true })
+              : showOutcome(outcome, { kind: "phone", phone: phoneAttempt.phone })
+          }
           onRestart={() => void go(undefined, true)}
         />
       ) : step === "code" && attempt.challenge ? (
@@ -274,7 +280,12 @@ export function SignInScreen() {
           challenge={attempt.challenge}
           headingRef={heading}
           onSignedIn={signedIn}
-          onOutcome={(outcome) => showOutcome(outcome, { kind: "email", email: attempt.email.trim() })}
+          onOutcome={(outcome) =>
+            // A proven address with no account goes to Get Started, as a proven number does (FD-51).
+            outcome.kind === "no_account"
+              ? void navigate({ to: "/welcome", replace: true })
+              : showOutcome(outcome, { kind: "email", email: attempt.email.trim() })
+          }
           onRestart={restart}
         />
       ) : step === "outcome" && attempt.outcome ? (
@@ -588,7 +599,9 @@ function PasswordSignIn({ entry = false, alternatives, headingRef, initialEmail,
 
       {step === "identify" ? (
         <Fragment key="identify">
-          <p className={styles.muted}>{mode === "phone" ? t("signIn.introPhone") : t("signIn.introEmail")}</p>
+          <p className={styles.muted}>
+            {entry ? t("signIn.introEntry") : mode === "phone" ? t("signIn.introPhone") : t("signIn.introEmail")}
+          </p>
           {emailOff ? <Notice tone="info">{t("signIn.emailOff")}</Notice> : null}
           {reason ? <Notice tone="info">{t(REASON_MESSAGE[reason])}</Notice> : null}
           {codeFailure ? (
@@ -621,12 +634,6 @@ function PasswordSignIn({ entry = false, alternatives, headingRef, initialEmail,
           {entry ? (
             <>
               {alternatives}
-              <p className={styles.newHere}>
-                {t("signIn.newHere")}{" "}
-                <Link to="/welcome" className={styles.textLink}>
-                  {t("signIn.getStarted")}
-                </Link>
-              </p>
             </>
           ) : (
             <>

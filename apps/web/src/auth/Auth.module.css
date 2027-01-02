@@ -453,10 +453,6 @@
   border-block-start: var(--layout-border-width) solid color-mix(in srgb, var(--nuqta-ink) 14%, transparent);
 }
 
-.newHere {
-  margin-block-start: var(--layout-space-3);
-}
-
 .muted {
   color: var(--3asb-role-text-secondary);
 }

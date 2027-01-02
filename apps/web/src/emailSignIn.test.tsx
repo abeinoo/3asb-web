@@ -365,26 +365,37 @@ describe("email sign-in: the code step", () => {
 });
 
 describe("email sign-in: account outcomes after a valid code", () => {
-  it("unknown email: offers to join through an invite link, marks creating a business unavailable, and signs no one in", async () => {
+  // FD-51 (owner, 2026-12-29): as on the phone path (FD-50), no account → the Get Started page.
+  it("unknown email: opens Get Started (/welcome) with its choices, and signs no one in (FD-51)", async () => {
     const { app } = await openSignIn();
     const user = await requestCode(UNKNOWN);
     await user.type(codeField(), TEST_OTP_CODE);
-    const heading = await screen.findByRole("heading", { level: 1, name: "No 3asb account uses this email" });
-    await waitFor(() => expect(document.activeElement).toBe(heading));
-    expect(screen.getByText(`No employee account uses ⁦${UNKNOWN}⁩.`)).toBeTruthy();
+    await screen.findByRole("heading", { level: 1, name: "Get started with 3asb" });
+    expect(app.router.state.location.pathname).toBe("/welcome");
+    expect(app.router.state.location.search).toEqual({});
     expect(screen.getByRole("link", { name: "Join an existing business" }).getAttribute("href")).toBe("/join");
     expect(screen.queryByRole("link", { name: "Create a new business" })).toBeNull();
-    const create = screen.getByRole("heading", { level: 3, name: "Create a new business" }).closest("li");
+    const create = screen.getByRole("heading", { name: "Create a new business" }).closest("li");
     expect(create?.textContent).toContain("Not available yet");
+    expect(screen.queryByRole("heading", { level: 1, name: "No 3asb account uses this email" })).toBeNull();
+    // The address is not carried to /welcome: nothing on the page depends on it.
+    expect(screen.getByRole("main").textContent).not.toContain(UNKNOWN);
 
-    // No session, no /me, no token; the spent code step is not reachable with Back.
+    // No session and no token: after the session request, only /welcome's own signed-out check.
     expect(backend.signedIn).toBe(false);
-    expect(backend.log.at(-1)).toBe(SESSION);
-    expect(app.router.state.location.search).toEqual({ step: "outcome" });
+    const after = backend.log.slice(backend.log.lastIndexOf(SESSION) + 1);
+    expect(after.every((entry) => entry === "GET /api/v1/me")).toBe(true);
+  });
 
-    await user.click(screen.getByRole("button", { name: "Use a different email" }));
-    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
-    expect((screen.getByRole("textbox", { name: /^Email/ }) as HTMLInputElement).value).toBe(UNKNOWN);
+  it("unknown email: the spent code step is replaced, so Back does not return to it", async () => {
+    const { app } = await openSignIn();
+    const user = await requestCode(UNKNOWN);
+    await user.type(codeField(), TEST_OTP_CODE);
+    await screen.findByRole("heading", { level: 1, name: "Get started with 3asb" });
+    app.router.history.back();
+    await waitFor(() => expect(app.router.state.location.pathname).toBe("/sign-in"));
+    expect(app.router.state.location.search).not.toEqual({ step: "code" });
+    expect(screen.queryByRole("heading", { level: 1, name: "Check your email" })).toBeNull();
   });
 
   it("the join link opens the invite-link step", async () => {
@@ -441,18 +452,18 @@ describe("email sign-in: account outcomes after a valid code", () => {
     expect(screen.getByRole("main").textContent).not.toContain("server text");
   });
 
-  it("never offers an action the server leaves out (no next_steps: nothing available)", async () => {
+  it("no account without next_steps still opens Get Started, and signs no one in", async () => {
     server.use(
       http.post("*/api/v1/auth/email_otp/session", () =>
         HttpResponse.json(standardError("business_rule_violation", "req-n", [{ code: "auth.no_account" }]), { status: 422 }),
       ),
     );
-    await openSignIn();
+    const { app } = await openSignIn();
     const user = await requestCode(UNKNOWN);
     await user.type(codeField(), TEST_OTP_CODE);
-    await screen.findByRole("heading", { level: 1, name: "No 3asb account uses this email" });
-    expect(screen.queryByRole("link", { name: "Join an existing business" })).toBeNull();
-    expect(screen.getAllByText("Not available yet")).toHaveLength(2);
+    await screen.findByRole("heading", { level: 1, name: "Get started with 3asb" });
+    expect(app.router.state.location.pathname).toBe("/welcome");
+    expect(backend.signedIn).toBe(false);
   });
 });
 
@@ -512,12 +523,13 @@ describe("password fallback", () => {
 });
 
 describe("the first screen: mobile number, then email and Google as alternatives", () => {
-  it("opens on the mobile number: field, primary Continue, 'or', then Continue with email; nothing sent", async () => {
+  it("opens on the mobile number: field, primary Continue, 'or', then Continue with email; no Get started; nothing sent", async () => {
     const { app } = renderApp({ path: "/sign-in" });
     const heading = await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
     const before = backend.log.length;
     expect(app.router.state.location.search).toEqual({});
-    expect(screen.getByText("Welcome back. Enter the mobile number your business registered for you.")).toBeTruthy();
+    // One entry point for everyone (FD-51): the words do not assume an account.
+    expect(screen.getByText("Enter your mobile number and we'll send you a sign-in code.")).toBeTruthy();
     const phone = screen.getByRole("textbox", { name: /^Mobile number/ });
     expect(phone.closest("[dir]")?.getAttribute("dir")).toBe("ltr");
     expect(screen.getByRole("combobox", { name: "Country code" })).toBeTruthy();
@@ -530,7 +542,6 @@ describe("the first screen: mobile number, then email and Google as alternatives
       screen.getByRole("button", { name: "Continue" }),
       within(main).getByText("or"),
       screen.getByRole("button", { name: "Continue with email" }),
-      screen.getByRole("link", { name: "Get started" }),
     ];
     for (let i = 1; i < order.length; i++) {
       expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -540,7 +551,19 @@ describe("the first screen: mobile number, then email and Google as alternatives
     // The password-with-email switch and its deprecation notice are not on the first screen.
     expect(screen.queryByRole("button", { name: "Use email instead" })).toBeNull();
     expect(screen.queryByText(/being phased out/)).toBeNull();
+    // No separate "New to 3asb? Get started" choice before the contact is entered (FD-51).
+    expect(screen.queryByRole("link", { name: "Get started" })).toBeNull();
+    expect(screen.queryByText("New to 3asb?")).toBeNull();
     expect(backend.log.slice(before)).toEqual([]);
+  });
+
+  it("in Arabic: the neutral intro and no Get started link (FD-51)", async () => {
+    renderApp({ path: "/sign-in", locale: "ar" });
+    await screen.findByRole("heading", { level: 1, name: "تسجيل الدخول إلى عصب" });
+    expect(screen.getByText("أدخل رقم جوالك وسنرسل إليك رمز دخول.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "المتابعة بالبريد الإلكتروني" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "ابدأ الآن" })).toBeNull();
+    expect(screen.queryByText("جديد على عصب؟")).toBeNull();
   });
 
   it("Continue with email opens the email step (?step=email), sending nothing, and Back returns to the mobile number", async () => {
@@ -552,7 +575,7 @@ describe("the first screen: mobile number, then email and Google as alternatives
     await user.click(screen.getByRole("button", { name: "Continue with email" }));
     const heading = await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
     await screen.findByRole("textbox", { name: /^Email/ });
-    expect(screen.getByText("Welcome back. Enter your work email and we'll send you a sign-in code.")).toBeTruthy();
+    expect(screen.getByText("Enter your email and we'll send you a sign-in code.")).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(heading));
     expect(app.router.state.location.search).toEqual({ redirect: "/branches", step: "email" });
     expect(backend.log.slice(before)).toEqual([]);

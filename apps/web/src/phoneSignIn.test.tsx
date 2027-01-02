@@ -236,30 +236,38 @@ describe("phone sign-in: the code step", () => {
 // Work Pulse phone_otp_sign_in.md §2.12 (owner, 2026-12-22): the number is proven
 // first; only a VALID code leads to the account's session or to an account outcome.
 describe("phone sign-in: after a valid code (FD-47)", () => {
-  it("no account: offers to join through an invite link, marks creating a business unavailable, and enters no realm", async () => {
+  // FD-50 (owner, 2026-12-29): on the phone path, no account → the Get Started page.
+  it("no account: opens Get Started (/welcome) with its choices, and enters no realm (FD-50)", async () => {
     const { user, app } = await requestCode(UNKNOWN_NATIONAL);
     await user.type(codeField(), TEST_OTP_CODE);
-    const heading = await screen.findByRole("heading", { level: 1, name: "No 3asb account uses this mobile number" });
-    await waitFor(() => expect(document.activeElement).toBe(heading));
-    expect(screen.getByText(`Your number ⁦${UNKNOWN}⁩ is confirmed, but no employee account uses it.`)).toBeTruthy();
+    await screen.findByRole("heading", { level: 1, name: "Get started with 3asb" });
+    expect(app.router.state.location.pathname).toBe("/welcome");
+    expect(app.router.state.location.search).toEqual({});
     expect(screen.getByRole("link", { name: "Join an existing business" }).getAttribute("href")).toBe("/join");
+    expect(screen.getByRole("link", { name: "My business already added me" }).getAttribute("href")).toBe("/activate");
     expect(screen.queryByRole("link", { name: "Create a new business" })).toBeNull();
-    const create = screen.getByRole("heading", { level: 3, name: "Create a new business" }).closest("li");
-    expect(create?.textContent).toContain("Not available yet");
+    expect(screen.queryByRole("heading", { level: 1, name: "No 3asb account uses this mobile number" })).toBeNull();
 
-    // No phone session, no realm, no /me; the spent code step is not reachable with Back.
+    // No phone session and no realm. After the session request that answered no_account, only
+    // /welcome's own signed-out check (GET /me, no realm header) reaches Work Pulse.
     expect(backend.phoneSignedIn).toBe(false);
     expect(storedRealm()).toBeNull();
     expect(backend.realmRequests).toEqual([]);
-    expect(backend.log.at(-1)).toBe(SESSION);
-    expect(app.router.state.location.search).toEqual({ step: "outcome" });
-
-    await user.click(screen.getByRole("button", { name: "Use a different mobile number" }));
-    await screen.findByRole("heading", { level: 1, name: "Sign in to 3asb" });
-    expect(app.router.state.location.search).toEqual({});
+    const after = backend.log.slice(backend.log.lastIndexOf(SESSION) + 1);
+    expect(after.every((entry) => entry === "GET /api/v1/me")).toBe(true);
   });
 
-  it("no account: the join link opens the invite-link step, still with no session", async () => {
+  it("no account: the spent code step is replaced, so Back does not return to it", async () => {
+    const { user, app } = await requestCode(UNKNOWN_NATIONAL);
+    await user.type(codeField(), TEST_OTP_CODE);
+    await screen.findByRole("heading", { level: 1, name: "Get started with 3asb" });
+    app.router.history.back();
+    await waitFor(() => expect(app.router.state.location.pathname).toBe("/sign-in"));
+    expect(app.router.state.location.search).not.toEqual({ step: "phone-code" });
+    expect(screen.queryByRole("heading", { level: 1, name: "Check your phone" })).toBeNull();
+  });
+
+  it("no account: Join from Get Started opens the invite-link step, still with no session", async () => {
     const { user, app } = await requestCode(UNKNOWN_NATIONAL);
     await user.type(codeField(), TEST_OTP_CODE);
     await user.click(await screen.findByRole("link", { name: "Join an existing business" }));
